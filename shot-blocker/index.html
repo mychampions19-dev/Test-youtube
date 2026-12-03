@@ -65,7 +65,7 @@ details .sl{margin-top:6px}
 #count{position:absolute;inset:0;display:none;place-items:center;font:800 120px Archivo;color:#fff;text-shadow:0 4px 30px #000;pointer-events:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000e;border:1px solid var(--line);padding:10px 14px;border-radius:10px;font:600 13px Archivo;display:none;z-index:20;max-width:90vw;text-align:center}
 #modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:30;padding:16px}
-#modal .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(100%,460px);display:grid;gap:10px}
+#mnote{white-space:pre-line}#modal .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(100%,460px);display:grid;gap:10px}
 #modal video{width:100%;max-height:58vh;background:#000;border-radius:8px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font:600 14px Archivo}
 </style>
@@ -103,6 +103,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const smooth=u=>u*u*(3-2*u);
 const qy=d=>{const r=d*Math.PI/360;return [0,Math.sin(r),0,Math.cos(r)]};
+let toastT=0;function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>{t.style.display='none'},2600)}
 let downloads=null;
 try{ if(window.claude&&window.claude.use) window.claude.use('downloads').then(d=>{downloads=d;renderPanel()}).catch(()=>{}) }catch(e){}
 
@@ -437,14 +438,29 @@ window.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea
 window.addEventListener('keyup',e=>keysDown.delete(e.key.toLowerCase()));
 window.addEventListener('blur',()=>keysDown.clear());
 function updMotionUI(){const on=!!(gyro&&gyro.on);$('#motionB').textContent=on?'Phone motion on':'Use phone motion';$('#motionB').classList.toggle('on',on);$('#centreB').hidden=!on;if(tab==='cam')renderPanel()}
-async function toggleGyro(){
+let motionDiag={};
+function toggleGyro(){
+ // iOS only shows the permission prompt if requestPermission is the very first thing the tap does
  if(gyro){window.removeEventListener('deviceorientation',onOri);gyro=null;updMotionUI();return}
- setView('shot');
- try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){return blocked()}
- gyro={on:false,off:0};window.addEventListener('deviceorientation',onOri);
- setTimeout(()=>{if(gyro&&!gyro.on){window.removeEventListener('deviceorientation',onOri);gyro=null;updMotionUI();blocked()}},1500)}
-function blocked(){showInfo('Phone motion is blocked here',INSIDE_CLAUDE?'The Claude app keeps motion sensors away from pages shown inside it. Open Shot Blocker as its own web page in Safari or Chrome on your phone and this button will work. Until then, drag the picture to aim and pinch to zoom.':'This browser did not share motion data. On iPhone use Safari and allow Motion & Orientation access; the page must be opened over https.')}
-function onOri(e){if(!gyro||e.alpha==null)return;gyro.alpha=e.alpha;gyro.beta=e.beta;gyro.gamma=e.gamma;if(!gyro.on){gyro.on=true;recentre();updMotionUI();toast('Turn and tilt your phone to aim. Drag one finger to walk.')}}
+ const DOE=window.DeviceOrientationEvent,DME=window.DeviceMotionEvent;
+ const needsAsk=!!(DOE&&typeof DOE.requestPermission==='function');
+ const pO=needsAsk?DOE.requestPermission().catch(e=>'error: '+(e&&e.name||e)):Promise.resolve('not needed');
+ const pM=DME&&typeof DME.requestPermission==='function'?DME.requestPermission().catch(e=>'error: '+(e&&e.name||e)):Promise.resolve('not needed');
+ gyro={on:false,off:0,events:0,nulls:0};window.addEventListener('deviceorientation',onOri);
+ motionDiag={secure:window.isSecureContext,topLevel:!INSIDE_CLAUDE,api:!!DOE,asked:needsAsk};
+ setView('shot');toast('Waiting for motion data…');
+ Promise.all([pO,pM]).then(([o,m])=>{motionDiag.orientation=o;motionDiag.motion=m;
+  if(o!=='granted'&&o!=='not needed'){window.removeEventListener('deviceorientation',onOri);gyro=null;updMotionUI();return blocked()}
+  setTimeout(()=>{if(gyro&&!gyro.on){motionDiag.events=gyro.events;motionDiag.nulls=gyro.nulls;window.removeEventListener('deviceorientation',onOri);gyro=null;updMotionUI();blocked()}},4000)})}
+function blocked(){const d=motionDiag,lines=[];
+ if(INSIDE_CLAUDE)lines.push('This page is showing inside another app, which blocks motion sensors. Copy the link and paste it into Safari.');
+ else if(d.secure===false)lines.push('The page is not on a secure (https) address, so the phone refuses to share motion.');
+ else if(String(d.orientation).startsWith('denied'))lines.push('Motion access was denied for this site earlier, and iPhone remembers that. Close this tab, then go to Settings › Apps › Safari › Clear History and Website Data (or just this site\'s data), reopen the link and tap Allow.');
+ else if(String(d.orientation).startsWith('error'))lines.push('The phone did not show the permission prompt. Make sure you opened the link in Safari itself (not an in-app browser), then tap Use phone motion again.');
+ else lines.push('Permission looked fine but no motion readings arrived. Open the link in Safari itself rather than inside another app, and check Settings › Apps › Safari › Motion & Orientation Access is on if your iPhone shows that switch.');
+ lines.push(`Details: https ${d.secure} · own tab ${d.topLevel} · sensor API ${d.api} · asked ${d.asked} · orientation ${d.orientation} · motion ${d.motion} · readings ${d.events||0}${d.nulls?' (empty '+d.nulls+')':''}`);
+ showInfo('Phone motion did not start',lines.join('\n\n'))}
+function onOri(e){if(!gyro)return;gyro.events++;if(e.alpha==null&&e.beta==null){gyro.nulls++;return}gyro.alpha=e.alpha||0;gyro.beta=e.beta||0;gyro.gamma=e.gamma||0;if(!gyro.on){gyro.on=true;recentre();updMotionUI();toast('Turn and tilt your phone to aim. Drag one finger to walk.')}}
 const INSIDE_CLAUDE=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 $('#motionB').onclick=toggleGyro;$('#centreB').onclick=()=>{recentre();toast('Recentred')};$('#liveB').onclick=()=>startLive(true);
 
