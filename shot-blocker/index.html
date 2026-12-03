@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Shot Blocker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a film set's video-village monitor — terse, practical, built for thumbs.
+   IDEA: the director's field monitor: a framed picture with a tally light, a scrub bar, and a crew cart of controls.
+   PICTURE: the live 3D set itself, framed to the delivery aspect, filling the first screen.
+   COLOUR and TYPE: charcoal rig, warm paper ink, tally red for record, camera blue and key yellow; Archivo.
+   LAYOUT: monitor on top, timeline under it, tabbed control cart below on phones / right on desktop. */
+:root{color-scheme:dark;--bg:#111214;--panel:#1a1c1f;--line:#2d3035;--ink:#efece6;--dim:#9a9fa6;--tally:#ff3b2f;--cam:#4aa9ff;--key:#ffc83a;--go:#39d17f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 Archivo,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#app{display:grid;height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:50px minmax(0,1fr) auto minmax(0,42%)}
+header{display:flex;align-items:center;gap:6px;padding:0 8px;background:#0b0c0d;border-bottom:1px solid var(--line)}
+header h1{font:800 16px Archivo;margin:0 auto 0 4px;white-space:nowrap}
+#stage{position:relative;background:#050506;overflow:hidden;touch-action:none}
+#frame{position:absolute}#frame canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+#tl{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 8px;background:#0b0c0d;border-top:1px solid var(--line)}
+#panel{overflow:auto;background:var(--panel);border-top:1px solid var(--line);overscroll-behavior:contain}
+@media(min-width:900px){#app{grid-template-columns:minmax(0,1fr) 350px;grid-template-rows:52px minmax(0,1fr) auto}header{grid-column:1/3}#panel{grid-column:2;grid-row:2/4;border-top:0;border-left:1px solid var(--line)}}
+.b,.tile,.chips button{height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#25282d;color:var(--ink);font:600 13px Archivo;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.b:active,.tile:active{transform:translateY(1px)}
+.b.on,.chips button.on{background:var(--ink);color:#141414;border-color:var(--ink)}
+.b.rec{background:var(--tally);border-color:var(--tally);color:#fff}.b.rec::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff}
+.b.go{background:var(--go);border-color:var(--go);color:#062312}
+.b.sm{height:34px;padding:0 10px}.b:focus-visible,.tile:focus-visible{outline:2px solid var(--cam);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.seg .b{border:0;border-radius:0;height:36px}
+.tabs{display:flex;position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;height:44px;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font:600 13px Archivo;cursor:pointer}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--tally)}
+.sec{padding:12px 14px 22px;display:grid;gap:10px}
+.sec h3{margin:6px 0 0;font:800 13px Archivo;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.tile{height:52px;font-size:12.5px;white-space:normal;text-align:center;line-height:1.15}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{height:34px;padding:0 10px;font-size:12.5px}
+label.sl{display:grid;grid-template-columns:7.2em minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:13px;color:var(--dim)}
+label.sl output{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--tally);height:28px}
+input[type=color]{width:44px;height:40px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
+.txt,select{height:40px;border-radius:8px;border:1px solid var(--line);background:#121315;color:var(--ink);font:16px Archivo;padding:0 10px;flex:1}
+select{flex:none}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;min-height:34px}.chk input{width:18px;height:18px;accent-color:var(--tally)}
+.note{margin:0;color:var(--dim);font-size:12.5px;line-height:1.45}
+details summary{cursor:pointer;font:700 13px Archivo;color:var(--dim);min-height:34px;display:flex;align-items:center}
+details .sl{margin-top:6px}
+#time{font:600 12px Archivo;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--dim)}
+.track{position:relative;height:38px}
+.track input{position:absolute;inset:0;margin:0;width:100%;height:100%}
+.marks{position:absolute;left:10px;right:10px;top:0;bottom:0;pointer-events:none}
+.mk{position:absolute;width:8px;height:8px;margin-left:-4px;border-radius:50%}
+.mk.c{top:1px;background:var(--cam)}.mk.o{bottom:1px;background:var(--key);border-radius:1px;transform:rotate(45deg)}
+.band{position:absolute;top:2px;height:5px;background:var(--cam);border-radius:3px;opacity:.8}
+.thirds{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(90deg,transparent calc(33.33% - .5px),#ffffff40 calc(33.33% - .5px),#ffffff40 calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#ffffff40 calc(66.66% - .5px),#ffffff40 calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(0deg,transparent calc(33.33% - .5px),#ffffff40 calc(33.33% - .5px),#ffffff40 calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#ffffff40 calc(66.66% - .5px),#ffffff40 calc(66.66% + .5px),transparent calc(66.66% + .5px))}
+#hud{position:absolute;top:8px;left:8px;font:600 12px Archivo;background:#000b;padding:5px 9px;border-radius:6px;pointer-events:none;max-width:calc(100% - 16px)}
+#recdot{position:absolute;top:8px;right:8px;display:none;align-items:center;gap:6px;background:#000b;padding:5px 9px;border-radius:6px;font:800 12px Archivo}
+#recdot::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--tally);animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){#recdot::before{animation:none}}
+#mbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:#000c;padding:6px;border-radius:12px;white-space:nowrap}
+#mbar .b{height:40px}
+#banner{position:absolute;top:44px;left:50%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:#000d;padding:6px 6px 6px 12px;border-radius:10px;font:600 13px Archivo;white-space:nowrap;max-width:94%}
+#count{position:absolute;inset:0;display:none;place-items:center;font:800 120px Archivo;color:#fff;text-shadow:0 4px 30px #000;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000e;border:1px solid var(--line);padding:10px 14px;border-radius:10px;font:600 13px Archivo;display:none;z-index:20;max-width:90vw;text-align:center}
+#modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:30;padding:16px}
+#modal .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(100%,460px);display:grid;gap:10px}
+#modal video{width:100%;max-height:58vh;background:#000;border-radius:8px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font:600 14px Archivo}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div id="app">
+<header><h1>Shot Blocker</h1>
+<div class="seg"><button class="b sm on" data-v="edit" id="vEdit">Edit</button><button class="b sm" data-v="shot" id="vShot">Shot cam</button></div>
+<button class="b sm" id="undoB" title="Undo">Undo</button>
+<button class="b sm rec" id="recB">Rec</button></header>
+<div id="stage"><div id="loading">Loading the 3D set…</div>
+ <div id="frame"><div class="thirds" id="thirds"></div></div>
+ <div id="hud"></div><div id="recdot">Rec</div>
+ <div id="banner"><span id="bannerT"></span><button class="b sm go" id="bannerB">Done</button></div>
+ <div id="mbar" hidden><button class="b sm" id="motionB">Use phone motion</button><button class="b sm" id="centreB" hidden>Recentre</button><button class="b sm rec" id="liveB">Live take</button></div>
+ <div id="count"></div>
+</div>
+<div id="tl"><button class="b sm" id="rwB" title="Back to start">|◀</button><button class="b sm" id="playB" style="width:64px">Play</button>
+ <div class="track"><div class="marks" id="marks"></div><input type="range" id="scrub" min="0" max="15" step="0.01" value="0" aria-label="Timeline"></div>
+ <span id="time">0.0s</span></div>
+<div id="panel"><div class="tabs" id="tabs"><button data-t="add" class="on">Add</button><button data-t="sel">Selected</button><button data-t="cam">Camera</button><button data-t="scene">Scene</button></div><div id="pbody"></div></div>
+</div>
+<div id="toast"></div>
+<div id="modal"><div class="card"><strong id="mtitle">Your shot</strong><video id="mvid" controls playsinline loop></video><p class="note" id="mnote"></p><div class="row"><button class="b go" id="msave">Save video</button><button class="b" id="mclose">Close</button></div></div></div>
+
+<script type="module">
+{
+const THREE = await import('three');
+const {OrbitControls} = await import('three/addons/controls/OrbitControls.js');
+const {TransformControls} = await import('three/addons/controls/TransformControls.js');
+const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js');
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const smooth=u=>u*u*(3-2*u);
+const qy=d=>{const r=d*Math.PI/360;return [0,Math.sin(r),0,Math.cos(r)]};
+let downloads=null;
+try{ if(window.claude&&window.claude.use) window.claude.use('downloads').then(d=>{downloads=d;renderPanel()}).catch(()=>{}) }catch(e){}
+
+/* ---------- core three setup ---------- */
+const stage=$('#stage'),frame=$('#frame');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+frame.prepend(renderer.domElement);$('#loading').remove();
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x000000,.02);
+const editCam=new THREE.PerspectiveCamera(50,1,.05,400);editCam.position.set(7,6,9);
+const shotCam=new THREE.PerspectiveCamera(40,9/16,.05,400);
+const shotTarget=new THREE.Vector3(0,1,0);
+const controls=new OrbitControls(editCam,renderer.domElement);controls.target.set(0,1,-1);controls.update();
+const tc=new TransformControls(editCam,renderer.domElement);tc.size=1.15;scene.add(tc);
+const hemi=new THREE.HemisphereLight(0xffffff,0x444444,1);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:80});sun.shadow.bias=-.0005;scene.add(sun,sun.target);
+const groundMat=new THREE.MeshStandardMaterial({color:0x6b5a47,roughness:.95});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(40,40,0xffffff,0xffffff);grid.material.transparent=true;grid.material.opacity=.13;grid.position.y=.003;scene.add(grid);
+// shot camera proxy + frustum
+const camProxy=new THREE.Group();
+{const m=new THREE.MeshBasicMaterial({color:0x4aa9ff});const b=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,.3),m);b.position.z=.15;camProxy.add(b);
+ const l=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,.12,12).rotateX(Math.PI/2),m);l.position.z=-.04;camProxy.add(l)}
+scene.add(camProxy);
+const helperCam=new THREE.PerspectiveCamera(40,1,.1,2.2);const camHelper=new THREE.CameraHelper(helperCam);scene.add(camHelper);
+const pathLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x4aa9ff}));scene.add(pathLine);
+const pathPts=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:0x4aa9ff,size:.14}));scene.add(pathPts);
+const selLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({color:0xffc83a,dashSize:.2,gapSize:.12}));scene.add(selLine);
+
+/* ---------- state ---------- */
+const AR={'9:16':9/16,'16:9':16/9,'1:1':1,'4:5':.8,'21:9':21/9};
+const OUT={'9:16':[720,1280],'16:9':[1280,720],'1:1':[1080,1080],'4:5':[864,1080],'21:9':[1680,720]};
+const PRESETS={day:{bg:0xa9c7e3,sky:0xdfefff,gr:0x6b5a45,h:1.3,sc:0xfff2dd,s:2.6,sp:[8,14,6],l:.25},
+ sunset:{bg:0xe0926a,sky:0xffc49a,gr:0x3c2a2a,h:.9,sc:0xff9550,s:2.4,sp:[-12,4.5,5],l:.7},
+ night:{bg:0x05080d,sky:0x3a4d74,gr:0x050505,h:.3,sc:0x9fb8ff,s:.45,sp:[-6,12,-4],l:1},
+ studio:{bg:0x2a2d33,sky:0xffffff,gr:0x55585e,h:1.1,sc:0xffffff,s:1.8,sp:[5,10,7],l:.3}};
+const DEF_S={preset:'sunset',fog:.025,groundColor:'#6b5a47',groundImg:null,grid:true,thirds:true,aspect:'9:16',duration:15,mm:24,shake:0,camSpeed:1.6,camEase:false};
+let S={...DEF_S};
+let objects=[],camKeys=[],assets={},gltfCache={},texCache={};
+let sel=null,view='edit',tab='add',time=0,playing=false,timeChanged=true,dirty=true,pathDirty=true;
+let lightScale=.7,dragObj=null,mode=null,gait='walk',recording=false,live=false,camEdited=false;
+let undoStack=[];const LS='shotblocker.v1';
+
+/* ---------- props ---------- */
+const std=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.75,...o});
+function mesh(geo,mat,x,y,z,parent){const m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);m.castShadow=m.receiveShadow=true;if(parent)parent.add(m);return m}
+const BX=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const CY=(a,b,h,s=14)=>new THREE.CylinderGeometry(a,b,h,s);
+function addLight(g,L,base){L.userData.base=base;L.intensity=base*lightScale;g.add(L);return L}
+const PROPS={
+ ladder:{name:'Ladder',color:'#b9bec6',params:{h:2.6},build(g,c,p){const m=std(c,{metalness:.5,roughness:.4});for(const x of[-.24,.24])mesh(BX(.05,p.h,.06),m,x,p.h/2,0,g);for(let y=.3;y<p.h-.05;y+=.3)mesh(CY(.018,.018,.48,8).rotateZ(Math.PI/2),m,0,y,0,g)}},
+ platform:{name:'Rooftop block',color:'#6f747b',build(g,c){mesh(BX(3,2.5,2),std(c),0,1.25,0,g)}},
+ wall:{name:'Wall',color:'#9a948a',build(g,c){mesh(BX(4,2.6,.2),std(c),0,1.3,0,g)}},
+ stairs:{name:'Stairs',color:'#8d8a84',build(g,c){const m=std(c);for(let i=0;i<8;i++)mesh(BX(1.2,.22*(i+1),.3),m,0,.11*(i+1),-i*.3,g)}},
+ crate:{name:'Crate',color:'#9c6b3c',build(g,c){mesh(BX(1,1,1),std(c),0,.5,0,g)}},
+ car:{name:'Car',color:'#8e1f22',build(g,c){const m=std(c,{metalness:.55,roughness:.35});mesh(BX(1.8,.6,4.4),m,0,.62,0,g);mesh(BX(1.56,.5,2.2),m,0,1.16,-.25,g);
+  const gl=std(0x0d0f12,{metalness:.8,roughness:.15});mesh(BX(1.5,.42,.05),gl,0,1.16,.86,g);mesh(BX(1.5,.4,.05),gl,0,1.16,-1.36,g);
+  const w=std(0x141414);for(const x of[-.86,.86])for(const z of[-1.42,1.42])mesh(CY(.36,.36,.24,18).rotateZ(Math.PI/2),w,x,.36,z,g);
+  const hl=std(0xffffff,{emissive:0xfff1c8,emissiveIntensity:2}),tl=std(0x330000,{emissive:0xff1a1a,emissiveIntensity:2.5});
+  for(const x of[-.6,.6]){mesh(BX(.36,.12,.04),hl,x,.74,2.21,g);mesh(BX(.36,.1,.04),tl,x,.76,-2.21,g);
+   const L=addLight(g,new THREE.SpotLight(0xfff1d6,40,30,.42,.5,1.5),40);L.position.set(x,.74,2.25);L.target.position.set(x*1.5,0,14);g.add(L.target)}
+  addLight(g,new THREE.PointLight(0xff2020,4,6,1.5),4).position.set(0,.75,-2.5)}},
+ tree:{name:'Tree',color:'#2f5a35',build(g,c){mesh(CY(.13,.2,2.4),std(0x4a3524),0,1.2,0,g);const m=std(c);mesh(new THREE.ConeGeometry(1.4,2.6,12),m,0,2.8,0,g);mesh(new THREE.ConeGeometry(1.05,2.1,12),m,0,3.9,0,g)}},
+ lamp:{name:'Street lamp',color:'#3a3d42',build(g,c){const m=std(c,{metalness:.5});mesh(CY(.06,.09,4.2),m,0,2.1,0,g);mesh(BX(.08,.08,.9),m,0,4.15,.42,g);mesh(BX(.36,.12,.3),std(0xffe2b0,{emissive:0xffd08a,emissiveIntensity:2}),0,4.06,.86,g);const L=addLight(g,new THREE.PointLight(0xffd59a,25,14,1.5),25);L.position.set(0,3.85,.86)}},
+ table:{name:'Table',color:'#7a5534',build(g,c){const m=std(c);mesh(BX(1.6,.06,.9),m,0,.75,0,g);for(const x of[-.72,.72])for(const z of[-.37,.37])mesh(BX(.06,.72,.06),m,x,.36,z,g)}},
+ chair:{name:'Chair',color:'#5a4130',build(g,c){const m=std(c);mesh(BX(.46,.05,.46),m,0,.45,0,g);mesh(BX(.46,.5,.05),m,0,.72,-.21,g);for(const x of[-.2,.2])for(const z of[-.2,.2])mesh(BX(.04,.45,.04),m,x,.225,z,g)}},
+ door:{name:'Doorway',color:'#d8d2c4',build(g,c){const m=std(c);mesh(BX(.12,2.2,.18),m,-.56,1.1,0,g);mesh(BX(.12,2.2,.18),m,.56,1.1,0,g);mesh(BX(1.24,.14,.18),m,0,2.27,0,g);mesh(BX(.98,2.1,.05),std(0x6b4a33),0,1.05,-.04,g)}},
+ barrel:{name:'Barrel',color:'#2c5d8a',build(g,c){mesh(CY(.3,.3,.9,18),std(c,{metalness:.4}),0,.45,0,g)}},
+ rock:{name:'Rock',color:'#7d7a74',build(g,c){const r=mesh(new THREE.DodecahedronGeometry(.6),std(c,{flatShading:true}),0,.35,0,g);r.scale.set(1.3,.7,1)}},
+ cone:{name:'Traffic cone',color:'#ff6a1a',build(g,c){mesh(new THREE.ConeGeometry(.17,.6,16),std(c),0,.33,0,g);mesh(BX(.4,.04,.4),std(0x222222),0,.02,0,g)}},
+};
+
+/* ---------- mannequin ---------- */
+const JN=['hips','spine','chest','neck','head','lShoulder','lElbow','rShoulder','rElbow','lHip','lKnee','lAnkle','rHip','rKnee','rAnkle'];
+function buildActor(color){
+ const root=new THREE.Group(),J={},m=std(color,{roughness:.55}),jm=std(0x2a2d33,{roughness:.6});
+ const joint=(n,p,x,y,z)=>{const j=new THREE.Group();j.position.set(x,y,z);p.add(j);J[n]=j;return j};
+ const cap=(p,r,len,y)=>mesh(new THREE.CapsuleGeometry(r,len,4,10),m,0,y,0,p);
+ const ball=(p,r)=>mesh(new THREE.SphereGeometry(r,12,10),jm,0,0,0,p);
+ const hips=joint('hips',root,0,.99,0);mesh(new THREE.SphereGeometry(.16,14,10),m,0,0,0,hips).scale.set(1.05,.72,.78);
+ const spine=joint('spine',hips,0,.08,0);cap(spine,.115,.12,.13);
+ const chest=joint('chest',spine,0,.24,0);mesh(new THREE.SphereGeometry(.19,16,12),m,0,.13,0,chest).scale.set(1.08,1,.72);
+ const neck=joint('neck',chest,0,.3,0);cap(neck,.045,.05,.04);
+ const head=joint('head',neck,0,.08,0);mesh(new THREE.SphereGeometry(.115,16,12),m,0,.12,0,head).scale.set(.95,1.18,1.05);
+ mesh(BX(.13,.035,.04),jm,0,.15,.105,head);
+ for(const [s,g] of [['l',1],['r',-1]]){
+  const sh=joint(s+'Shoulder',chest,.21*g,.23,0);ball(sh,.055);cap(sh,.05,.19,-.15);
+  const el=joint(s+'Elbow',sh,0,-.3,0);ball(el,.045);cap(el,.043,.18,-.14);
+  mesh(new THREE.SphereGeometry(.05,10,8),m,0,-.31,0,el).scale.set(.8,1.25,.55);
+  const hp=joint(s+'Hip',hips,.1*g,-.04,0);ball(hp,.07);cap(hp,.075,.3,-.22);
+  const kn=joint(s+'Knee',hp,0,-.45,0);ball(kn,.058);cap(kn,.06,.3,-.22);
+  const an=joint(s+'Ankle',kn,0,-.45,0);mesh(BX(.11,.07,.26),jm,0,-.015,.06,an);
+ }
+ return {root,J};
+}
+const ACTIONS=[['auto','Auto walk / stand'],['idle','Stand'],['walk','Walk'],['run','Run'],['climb','Climb'],['sit','Sit'],['crouch','Crouch'],['kneel','Kneel'],['wave','Wave'],['point','Point'],['talk','Talk'],['lookaround','Look around'],['jump','Jump'],['push','Push'],['carry','Carry'],['lie','Lie down'],['custom','Hand pose only']];
+function act(a,ph,t){
+ const P={},s=Math.sin,c=Math.cos,M=Math.max,set=(j,x=0,y=0,z=0)=>{P[j]=[x,y,z]};
+ const rest=()=>{set('lShoulder',0,0,.08);set('rShoulder',0,0,-.08);set('lElbow',-.12);set('rElbow',-.12);set('chest',.025*s(t*1.7))};
+ switch(a){
+ case 'idle':rest();set('head',0,.12*s(t*.45));break;
+ case 'walk':case 'push':case 'carry':{const k=s(ph),q=c(ph);
+  set('lHip',-.42*k);set('rHip',.42*k);set('lKnee',.08+.75*M(0,q));set('rKnee',.08+.75*M(0,-q));
+  set('lShoulder',.32*k,0,.07);set('rShoulder',-.32*k,0,-.07);set('lElbow',-.2-.2*M(0,-k));set('rElbow',-.2-.2*M(0,k));
+  set('spine',.04,.07*k);set('chest',0,-.09*k);P.bodyY=-.03*k*k;
+  if(a==='push'){set('spine',.35);set('lShoulder',-1.35,0,.1);set('rShoulder',-1.35,0,-.1);set('lElbow',-.35);set('rElbow',-.35);set('head',-.3)}
+  if(a==='carry'){set('lShoulder',-1,0,.15);set('rShoulder',-1,0,-.15);set('lElbow',-1.1);set('rElbow',-1.1)}
+  break}
+ case 'run':{const k=s(ph),q=c(ph);
+  set('lHip',-.85*k-.15);set('rHip',.85*k-.15);set('lKnee',.35+1.3*M(0,q));set('rKnee',.35+1.3*M(0,-q));
+  set('lShoulder',.75*k,0,.12);set('rShoulder',-.75*k,0,-.12);set('lElbow',-1.45);set('rElbow',-1.45);
+  set('spine',.22,.12*k);set('head',-.15);P.bodyY=.03-.06*k*k;break}
+ case 'climb':{const k=s(ph),up=(1+k)/2,dn=(1-k)/2;
+  set('lShoulder',-2.65-.35*k,0,.15);set('rShoulder',-2.65+.35*k,0,-.15);set('lElbow',-.15-.75*dn);set('rElbow',-.15-.75*up);
+  set('rHip',-.45-.75*up);set('rKnee',.55+.9*up);set('lHip',-.45-.75*dn);set('lKnee',.55+.9*dn);
+  set('spine',.12);set('head',-.3);P.bodyZ=-.04;break}
+ case 'sit':rest();set('lHip',-1.55,0,.06);set('rHip',-1.55,0,-.06);set('lKnee',1.55);set('rKnee',1.55);set('lShoulder',-.55,0,.12);set('rShoulder',-.55,0,-.12);set('lElbow',-.7);set('rElbow',-.7);P.bodyY=-.48;break;
+ case 'crouch':set('lHip',-1.7,0,.12);set('rHip',-1.7,0,-.12);set('lKnee',2.25);set('rKnee',2.25);set('lAnkle',-.55);set('rAnkle',-.55);set('spine',.55);set('head',-.45);set('lShoulder',-.7,0,.1);set('rShoulder',-.7,0,-.1);set('lElbow',-.9);set('rElbow',-.9);P.bodyY=-.6;break;
+ case 'kneel':rest();set('lHip',-1.45,0,.05);set('lKnee',1.45);set('rHip',.05);set('rKnee',1.5);set('rAnkle',.5);P.bodyY=-.48;break;
+ case 'wave':rest();set('rShoulder',-.2,0,-2.45+.22*s(t*8));set('rElbow',-.35);set('head',0,-.1);break;
+ case 'point':rest();set('rShoulder',-1.5,-.1,-.05);set('rElbow',-.05);set('head',0,-.15);set('chest',0,-.15);break;
+ case 'talk':rest();set('lShoulder',-.45+.18*s(t*2.3),0,.18);set('lElbow',-1.1+.3*s(t*3.1));set('rShoulder',-.4+.18*s(t*2.7+1),0,-.18);set('rElbow',-1+.3*s(t*2.6+2));set('head',.08*s(t*2.9),.15*s(t*.9));break;
+ case 'lookaround':rest();set('head',-.05,.85*s(t*.7));set('spine',0,.25*s(t*.7));break;
+ case 'jump':{const w=s(((t%1.3)/1.3)*Math.PI*2),air=M(0,w),sq=M(0,-w);P.bodyY=.45*air-.28*sq;
+  set('lHip',-.9*sq-.3*air,0,.05);set('rHip',-.9*sq-.3*air,0,-.05);set('lKnee',1.6*sq+.5*air);set('rKnee',1.6*sq+.5*air);set('lAnkle',-.6*sq);set('rAnkle',-.6*sq);set('spine',.3*sq);
+  set('lShoulder',.6*sq-2.6*air,0,.15);set('rShoulder',.6*sq-2.6*air,0,-.15);break}
+ case 'lie':set('hips',-Math.PI/2);P.bodyY=-.84;set('chest',.02*s(t*1.7));set('lShoulder',0,0,.15);set('rShoulder',0,0,-.15);break;
+ case 'custom':break;
+ default:rest();
+ }
+ return P;
+}
+const SL=[['head.x','Head nod',-.8,.8,1],['head.y','Head turn',-1.3,1.3,1],['spine.x','Bend forward',-.5,1.5,1],['spine.y','Twist',-1,1,1],
+ ['lShoulder.x','L arm raise',-.6,3.1,-1],['lShoulder.z','L arm out',-.3,2.8,1],['lElbow.x','L elbow',0,2.5,-1],
+ ['rShoulder.x','R arm raise',-.6,3.1,-1],['rShoulder.z','R arm out',-.3,2.8,-1],['rElbow.x','R elbow',0,2.5,-1],
+ ['lHip.x','L leg raise',-.6,2.2,-1],['lKnee.x','L knee',0,2.5,1],['rHip.x','R leg raise',-.6,2.2,-1],['rKnee.x','R knee',0,2.5,1],['body.y','Body height',-.9,.5,1]];
+const SLM=Object.fromEntries(SL.map(r=>[r[0],r]));
+function addOffsets(P,o){for(const k in o){const v=o[k];if(!v||!SLM[k])continue;const [j,ax]=k.split('.');if(j==='body'){P.bodyY=(P.bodyY||0)+v;continue}const r=P[j]?P[j].slice():[0,0,0];r['xyz'.indexOf(ax)]+=v*SLM[k][4];P[j]=r}}
+function blendP(A,B,w){const R={};for(const j of JN){if(!A[j]&&!B[j])continue;const a=A[j]||[0,0,0],b=B[j]||[0,0,0];R[j]=[0,1,2].map(i=>a[i]+(b[i]-a[i])*w)}R.bodyY=(A.bodyY||0)+((B.bodyY||0)-(A.bodyY||0))*w;R.bodyZ=(A.bodyZ||0)+((B.bodyZ||0)-(A.bodyZ||0))*w;return R}
+function lerpPose(a,b,u){const r={};for(const k of new Set([...Object.keys(a),...Object.keys(b)]))r[k]=(a[k]||0)+((b[k]||0)-(a[k]||0))*u;return r}
+function applyPose(rig,P){for(const n of JN){const r=P[n];rig.J[n].rotation.set(r?r[0]:0,r?r[1]:0,r?r[2]:0)}rig.J.hips.position.set(0,.99+(P.bodyY||0),P.bodyZ||0)}
+
+/* ---------- objects ---------- */
+function createObj(d){
+ const o={id:d.id||uid(),kind:d.kind,sub:d.sub,name:d.name,color:d.color,params:{...(d.params||{})},asset:d.asset||null,action:d.action||'auto',autoFace:d.autoFace!==false,pose:{...(d.pose||{})},keys:JSON.parse(JSON.stringify(d.keys||[]))};
+ o.node=new THREE.Group();buildContent(o);
+ if(d.base){o.node.position.fromArray(d.base.p);o.node.quaternion.fromArray(d.base.q);o.node.scale.fromArray(d.base.s)}
+ scene.add(o.node);objects.push(o);return o;
+}
+function buildContent(o){
+ while(o.node.children.length)o.node.remove(o.node.children[0]);
+ if(o.kind==='prop')PROPS[o.sub].build(o.node,o.color,o.params);
+ else if(o.kind==='actor'){o.rig=buildActor(o.color);o.node.add(o.rig.root)}
+ else if(o.kind==='glb'){const src=gltfCache[o.asset];if(src)o.node.add(src.clone(true))}
+ else if(o.kind==='image'){const tex=texCache[o.asset];const w=o.params.w||2,h=o.params.h||2;mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:tex||null,transparent:true,alphaTest:.05,side:THREE.DoubleSide,roughness:1}),0,h/2,0,o.node)}
+ o.node.traverse(n=>{n.userData.oid=o.id;if(n.isLight&&n.userData.base!==undefined)n.intensity=n.userData.base*lightScale});
+}
+function objData(o){return {id:o.id,kind:o.kind,sub:o.sub,name:o.name,color:o.color,params:o.params,asset:o.asset,action:o.action,autoFace:o.autoFace,pose:o.pose,keys:o.keys,base:{p:o.node.position.toArray(),q:o.node.quaternion.toArray(),s:o.node.scale.toArray()}}}
+function snapshot(){return JSON.parse(JSON.stringify({v:1,S,cam:{keys:camKeys,p:shotCam.position.toArray(),t:shotTarget.toArray()},objects:objects.map(objData)}))}
+function restore(sn){
+ deselect();objects.forEach(o=>scene.remove(o.node));objects=[];
+ S={...DEF_S,...sn.S};camKeys=(sn.cam.keys||[]).map(k=>({...k}));shotCam.position.fromArray(sn.cam.p);shotTarget.fromArray(sn.cam.t);shotCam.lookAt(shotTarget);
+ sn.objects.forEach(createObj);applyScene();fit();time=Math.min(time,S.duration);pathDirty=dirty=timeChanged=true;renderPanel();
+}
+function pushUndo(){undoStack.push(JSON.stringify(snapshot()));if(undoStack.length>40)undoStack.shift()}
+function undo(){if(!undoStack.length)return toast('Nothing to undo');restore(JSON.parse(undoStack.pop()));save()}
+let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{const sn=snapshot();try{localStorage.setItem(LS,JSON.stringify({snap:sn,assets}))}catch(e){try{localStorage.setItem(LS,JSON.stringify({snap:sn,assets:{}}))}catch(e2){}}},600)}
+function b64buf(d){const b=atob(d.split(',')[1]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer}
+function loadTex(id){return new Promise(r=>{const img=new Image();img.onload=()=>{const t=new THREE.Texture(img);t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;texCache[id]=t;r(img)};img.onerror=()=>r(null);img.src=assets[id].data})}
+function loadGlb(id){return new Promise(r=>{try{new GLTFLoader().parse(b64buf(assets[id].data),'',g=>{g.scene.traverse(n=>{if(n.isMesh){n.castShadow=n.receiveShadow=true}});gltfCache[id]=g.scene;r(true)},()=>r(false))}catch(e){r(false)}})}
+async function hydrate(as){assets=as||{};for(const id in assets){if(assets[id].type==='glb'&&!gltfCache[id])await loadGlb(id);else if(assets[id].type==='img'&&!texCache[id])await loadTex(id)}}
+
+/* ---------- scene look ---------- */
+function applyScene(){
+ const p=PRESETS[S.preset];lightScale=p.l;scene.background=new THREE.Color(p.bg);scene.fog.color.set(p.bg);scene.fog.density=S.fog;
+ hemi.color.set(p.sky);hemi.groundColor.set(p.gr);hemi.intensity=p.h;sun.color.set(p.sc);sun.intensity=p.s;sun.position.set(...p.sp);
+ objects.forEach(o=>o.node.traverse(n=>{if(n.isLight&&n.userData.base!==undefined)n.intensity=n.userData.base*lightScale}));
+ const gt=S.groundImg&&texCache[S.groundImg];
+ if(gt){gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(60,60);gt.needsUpdate=true;groundMat.map=gt;groundMat.color.set(0xffffff)}else{groundMat.map=null;groundMat.color.set(S.groundColor)}
+ groundMat.needsUpdate=true;$('#scrub').max=S.duration;
+}
+
+/* ---------- evaluation ---------- */
+const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_q1=new THREE.Quaternion(),_q2=new THREE.Quaternion();
+function seg(K,t){const n=K.length;if(t<=K[0].t)return [0,0,0];if(t>=K[n-1].t)return [n-1,n-1,0];for(let i=0;i<n-1;i++)if(t<K[i+1].t)return [i,i+1,(t-K[i].t)/(K[i+1].t-K[i].t)];return [n-1,n-1,0]}
+function posAt(o,t,out){const K=o.keys,[i,j,u]=seg(K,t),e=o.kind==='actor'?u:smooth(u);return out.fromArray(K[i].p).lerp(_c.fromArray(K[j].p),e)}
+const tv1=new THREE.Vector3(),tv2=new THREE.Vector3();
+function travel(o,t,vert){const t0=o.keys[0].t;if(t<=t0)return 0;let d=0;posAt(o,t0,tv1);const N=Math.ceil((t-t0)*30);for(let i=1;i<=N;i++){posAt(o,t0+(t-t0)*i/N,tv2);d+=vert?Math.abs(tv2.y-tv1.y):Math.hypot(tv2.x-tv1.x,tv2.z-tv1.z);tv1.copy(tv2)}return d}
+function hspeed(o,t){posAt(o,t-.06,_a);posAt(o,t+.06,_b);return Math.hypot(_b.x-_a.x,_b.z-_a.z)/.12}
+function resolve(o,a,t){if(a!=='auto')return a;if(o.keys.length<2)return 'idle';const v=hspeed(o,t);return v>2.6?'run':v>.12?'walk':'idle'}
+function poseFor(o,a,t){const r=resolve(o,a,t),has=o.keys.length>1;let ph=0;
+ if(['walk','run','push','carry'].includes(r))ph=has?travel(o,t,false)/(r==='run'?2.6:1.4)*Math.PI*2:t*Math.PI*2*(r==='run'?1.4:.9);
+ else if(r==='climb')ph=has?travel(o,t,true)/.6*Math.PI*2:t*Math.PI*2*.6;
+ return act(r,ph,t)}
+function faceYaw(o,t){const K=o.keys,t0=K[0].t,t1=K[K.length-1].t;
+ for(let tt=t;tt>=t0-1e-3;tt-=.2){posAt(o,tt-.12,_a);posAt(o,tt+.12,_b);if(Math.hypot(_b.x-_a.x,_b.z-_a.z)>.03)return Math.atan2(_b.x-_a.x,_b.z-_a.z)}
+ for(let tt=t;tt<=t1&&tt<t+1.2;tt+=.2){posAt(o,tt-.12,_a);posAt(o,tt+.12,_b);if(Math.hypot(_b.x-_a.x,_b.z-_a.z)>.03)return Math.atan2(_b.x-_a.x,_b.z-_a.z)}
+ return null}
+function evalActor(o,t){
+ const K=o.keys,has=K.length>0;let a=o.action,prev=null,w=1,offs=o.pose;
+ if(has){const [i,j,u]=seg(K,t),ki=K[i];a=ki.action||'auto';offs=lerpPose(ki.pose||{},K[j].pose||{},u);
+  if(i>0&&t>=ki.t){const pa=K[i-1].action||'auto';if(pa!==a&&t-ki.t<.35){prev=pa;w=(t-ki.t)/.35}}
+  posAt(o,t,o.node.position);o.node.scale.fromArray(K[i].s).lerp(_c.fromArray(K[j].s),u);
+  _q1.fromArray(K[i].q);_q2.fromArray(K[j].q);o.node.quaternion.slerpQuaternions(_q1,_q2,u);
+  if(o.autoFace&&K.length>1&&['auto','walk','run','push','carry'].includes(a)){const y=faceYaw(o,t);if(y!==null)o.node.quaternion.setFromEuler(new THREE.Euler(0,y,0))}}
+ o.curAction=a;o.curPose=offs;
+ let P=poseFor(o,a,t);if(prev)P=blendP(poseFor(o,prev,t),P,smooth(w));
+ addOffsets(P,offs);applyPose(o.rig,P);
+}
+function evalProp(o,t){const K=o.keys;if(!K.length)return;const [i,j,u]=seg(K,t),e=smooth(u);
+ o.node.position.fromArray(K[i].p).lerp(_c.fromArray(K[j].p),e);_q1.fromArray(K[i].q);_q2.fromArray(K[j].q);o.node.quaternion.slerpQuaternions(_q1,_q2,e);o.node.scale.fromArray(K[i].s).lerp(_c.fromArray(K[j].s),e)}
+function crv(a,b,c,d,u){const o=[];for(let k=0;k<3;k++){const p0=a[k],p1=b[k],p2=c[k],p3=d[k];o[k]=.5*(2*p1+(-p0+p2)*u+(2*p0-5*p1+4*p2-p3)*u*u+(-p0+3*p1-3*p2+p3)*u*u*u)}return o}
+function camAt(t){const K=camKeys,n=K.length;if(!n)return null;const [i,j,u0]=seg(K,t);if(i===j)return K[i];const u=S.camEase?smooth(u0):u0,a=K[Math.max(i-1,0)],d=K[Math.min(j+1,n-1)];
+ const r={p:crv(a.p,K[i].p,K[j].p,d.p,u),g:crv(a.g,K[i].g,K[j].g,d.g,u),mm:K[i].mm+(K[j].mm-K[i].mm)*u};
+ if(K[i].q&&K[j].q)r.q=new THREE.Quaternion().slerpQuaternions(_q1.fromArray(K[i].q),_q2.fromArray(K[j].q),u).toArray();return r}
+function applyLens(){shotCam.aspect=AR[S.aspect];shotCam.setFocalLength(S.mm)}
+function evalCam(t){const c=camAt(t);if(!c)return;shotCam.position.fromArray(c.p);shotTarget.fromArray(c.g);S.mm=c.mm;applyLens();
+ if(S.shake>0){const a=S.shake*.03;shotCam.position.x+=a*(Math.sin(t*1.7)*.6+Math.sin(t*4.3+1)*.3+Math.sin(t*9.1)*.1);shotCam.position.y+=a*(Math.sin(t*2.1+2)*.6+Math.sin(t*5.2)*.3+Math.sin(t*11.3)*.1)}
+ if(c.q){shotCam.quaternion.fromArray(c.q);syncTarget()}else shotCam.lookAt(shotTarget);camEdited=false}
+function evaluate(){for(const o of objects){if(o===dragObj)continue;if(o.kind==='actor')evalActor(o,time);else evalProp(o,time)}if(!live)evalCam(time);if(pathDirty)rebuildPath();rebuildSelPath()}
+function rebuildPath(){pathDirty=false;const K=camKeys;if(K.length<2){pathLine.geometry.setFromPoints([]);pathPts.geometry.setFromPoints([]);return}
+ const pts=[],t0=K[0].t,t1=K[K.length-1].t;for(let i=0;i<=240;i++){pts.push(new THREE.Vector3().fromArray(camAt(t0+(t1-t0)*i/240).p))}
+ pathLine.geometry.dispose();pathLine.geometry=new THREE.BufferGeometry().setFromPoints(pts);pathPts.geometry.dispose();pathPts.geometry=new THREE.BufferGeometry().setFromPoints(K.length>30?[]:K.map(k=>new THREE.Vector3().fromArray(k.p)))}
+function rebuildSelPath(){const o=sel;if(!o||o.keys.length<2){selLine.visible=false;return}const t0=o.keys[0].t,t1=o.keys[o.keys.length-1].t,pts=[];
+ for(let i=0;i<=120;i++)pts.push(posAt(o,t0+(t1-t0)*i/120,new THREE.Vector3()).add(new THREE.Vector3(0,.03,0)));
+ selLine.geometry.dispose();selLine.geometry=new THREE.BufferGeometry().setFromPoints(pts);selLine.computeLineDistances();selLine.visible=view==='edit'&&!recording}
+
+/* ---------- keys ---------- */
+function keyFromNode(o,t){const k={t:Math.round(t*1000)/1000,p:o.node.position.toArray(),q:o.node.quaternion.toArray(),s:o.node.scale.toArray()};if(o.kind==='actor'){k.action=o.curAction||o.action||'auto';k.pose={...(o.curPose||o.pose||{})}}return k}
+function putKey(arr,k){const i=arr.findIndex(x=>Math.abs(x.t-k.t)<.04);if(i>=0)arr[i]=k;else{arr.push(k);arr.sort((a,b)=>a.t-b.t)}return k}
+function keyAt(arr,t){return arr.find(x=>Math.abs(x.t-t)<.04)}
+function camKeyNow(){return {t:Math.round(time*1000)/1000,p:shotCam.position.toArray(),g:shotTarget.toArray(),q:shotCam.quaternion.toArray(),mm:S.mm}}
+function extendTo(t){if(t>S.duration){S.duration=Math.ceil(t);applyScene()}}
+
+/* ---------- view / fit ---------- */
+const activeCam=()=>view==='shot'?shotCam:editCam;
+function fit(){const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;const ar=view==='shot'?AR[S.aspect]:W/H;let w=W,h=W/ar;if(h>H){h=H;w=H*ar}w=Math.floor(w);h=Math.floor(h);
+ Object.assign(frame.style,{left:((W-w)/2)+'px',top:((H-h)/2)+'px',width:w+'px',height:h+'px'});if(!recording)renderer.setSize(w,h,false);
+ editCam.aspect=w/h;editCam.updateProjectionMatrix();applyLens();$('#thirds').hidden=!(view==='shot'&&S.thirds)}
+new ResizeObserver(fit).observe(stage);
+function setView(v){view=v;tc.camera=activeCam();controls.enabled=v==='edit';$('#mbar').hidden=v!=='shot';$('#vEdit').classList.toggle('on',v==='edit');$('#vShot').classList.toggle('on',v==='shot');fit();dirty=true;if(tab==='cam')renderPanel()}
+$('#vEdit').onclick=()=>setView('edit');$('#vShot').onclick=()=>setView('shot');
+
+/* ---------- selection & picking ---------- */
+function select(o){sel=o;if(o){tc.attach(o.node);tab='sel'}else tc.detach();renderPanel();dirty=true}
+function deselect(){sel=null;tc.detach()}
+const ray=new THREE.Raycaster();
+function rayFrom(x,y){const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2(((x-r.left)/r.width)*2-1,-((y-r.top)/r.height)*2+1),activeCam())}
+function pickObj(x,y){rayFrom(x,y);const hits=ray.intersectObjects(objects.map(o=>o.node),true);for(const h of hits){const o=objects.find(q=>q.id===h.object.userData.oid);if(o)return o}return null}
+function pickSurface(x,y,skip){rayFrom(x,y);const hits=ray.intersectObjects([ground,...objects.filter(o=>o!==skip&&o.kind!=='actor').map(o=>o.node)],true);
+ for(const h of hits){if(h.object===ground)return h.point;if(h.face){const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.y>.6)return h.point}}return null}
+let pDown=null,lookDrag={dx:0,dy:0},lastPt=null;
+const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{pDown={x:e.clientX,y:e.clientY,tc:tc.dragging,moved:0};lastPt={x:e.clientX,y:e.clientY,id:e.pointerId}});
+cv.addEventListener('pointermove',e=>{if(!pDown||!lastPt||e.pointerId!==lastPt.id)return;const dx=e.clientX-lastPt.x,dy=e.clientY-lastPt.y;pDown.moved+=Math.abs(dx)+Math.abs(dy);lastPt.x=e.clientX;lastPt.y=e.clientY;
+ if(view==='shot'&&!tc.dragging&&!pDown.tc){lookDrag.dx+=dx;lookDrag.dy+=dy}});
+window.addEventListener('pointerup',e=>{if(!pDown)return;const d=pDown;pDown=null;lastPt=null;if(e.target!==cv||d.moved>8||d.tc||tc.dragging)return;
+ if(mode==='walk'&&sel&&sel.kind==='actor'){const p=pickSurface(e.clientX,e.clientY,sel);if(p)addWaypoint(sel,p);return}
+ select(pickObj(e.clientX,e.clientY))});
+tc.addEventListener('dragging-changed',e=>{controls.enabled=!e.value&&view==='edit';if(e.value){pushUndo();dragObj=sel}else{if(sel&&sel.keys.length)putKey(sel.keys,keyFromNode(sel,time));dragObj=null;dirty=true;save();renderMarks();if(tab==='sel')syncSelInputs()}});
+
+/* ---------- actor helpers ---------- */
+function ensureKeyNow(o,action){let k=keyAt(o.keys,time);if(!k)k=putKey(o.keys,keyFromNode(o,time));if(action)k.action=action;return k}
+function addWaypoint(o,pt){pushUndo();const k0=ensureKeyNow(o,gait==='run'?'run':'auto');const start=new THREE.Vector3().fromArray(k0.p);const dist=start.distanceTo(pt);if(dist<.05)return;
+ const dur=Math.max(.4,dist/(gait==='run'?3.4:1.35));const k=keyFromNode(o,time+dur);k.p=pt.toArray();k.action='auto';putKey(o.keys,k);extendTo(time+dur);time=Math.min(S.duration,time+dur);timeChanged=dirty=true;renderMarks();save()}
+function climbLadder(o){const ls=objects.filter(x=>x.sub==='ladder');if(!ls.length)return toast('Add a ladder first');pushUndo();
+ const pos=o.node.position.clone();const L=ls.sort((a,b)=>a.node.position.distanceTo(pos)-b.node.position.distanceTo(pos))[0];L.node.updateMatrixWorld();
+ const front=new THREE.Vector3(0,0,.32).applyMatrix4(L.node.matrixWorld);front.y=L.node.position.y;
+ const yaw=new THREE.Euler().setFromQuaternion(L.node.quaternion,'YXZ').y+Math.PI,q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,yaw,0)).toArray();
+ const h=(L.params.h||2.6)*L.node.scale.y;let t=time;ensureKeyNow(o,'auto');
+ const d=Math.hypot(front.x-pos.x,front.z-pos.z);
+ if(d>.15){t+=Math.max(.5,d/1.35);const k=keyFromNode(o,t);k.p=front.toArray();k.action='auto';putKey(o.keys,k)}
+ t+=.3;let k=keyFromNode(o,t);k.p=front.toArray();k.q=q;k.action='climb';putKey(o.keys,k);
+ const topY=front.y+h-.7;t+=Math.max(1,(h-.7)/.4);k=keyFromNode(o,t);k.p=[front.x,topY,front.z];k.q=q;k.action='climb';putKey(o.keys,k);
+ const off=new THREE.Vector3(0,0,-.6).applyMatrix4(L.node.matrixWorld);const rc=new THREE.Raycaster(new THREE.Vector3(off.x,front.y+h+1.5,off.z),new THREE.Vector3(0,-1,0));
+ const hit=rc.intersectObjects(objects.filter(x=>x!==o&&x!==L&&x.kind!=='actor').map(x=>x.node),true).find(hh=>Math.abs(hh.point.y-(front.y+h))<.7);
+ if(hit){t+=.7;k=keyFromNode(o,t);k.p=hit.point.toArray();k.q=q;k.action='auto';putKey(o.keys,k)}
+ extendTo(t);time=Math.min(S.duration,t);timeChanged=dirty=true;renderPanel();save();toast(hit?'Climb added, stepping off at the top':'Climb added')}
+
+/* ---------- adding ---------- */
+function spawnPoint(){const p=controls.target.clone();p.y=0;return p}
+function addProp(k){pushUndo();const P=PROPS[k];const o=createObj({kind:'prop',sub:k,name:P.name,color:P.color,params:{...(P.params||{})}});o.node.position.copy(spawnPoint());select(o);save()}
+function addActor(){pushUndo();const n=objects.filter(o=>o.kind==='actor').length+1;const o=createObj({kind:'actor',name:'Person '+n,color:['#d8b48a','#8fb3d9','#c98a8a','#9cc79a'][n%4],action:'auto'});o.node.position.copy(spawnPoint());select(o);save()}
+function readURL(f){return new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=j;fr.readAsDataURL(f)})}
+async function uploadGlb(f){if(!f)return;toast('Loading model…');const id=uid();assets[id]={type:'glb',data:await readURL(f)};if(!await loadGlb(id)){delete assets[id];return toast('Could not read that model. Use a .glb file.')}
+ pushUndo();const o=createObj({kind:'glb',name:f.name.replace(/\.[^.]+$/,''),color:'#ffffff',asset:id});const bb=new THREE.Box3().setFromObject(o.node),sz=bb.getSize(new THREE.Vector3()),mx=Math.max(sz.x,sz.y,sz.z)||1;
+ if(mx>15||mx<.1)o.node.scale.setScalar(2/mx);const bb2=new THREE.Box3().setFromObject(o.node);const sp=spawnPoint();o.node.position.set(sp.x,-bb2.min.y,sp.z);select(o);save();toast('Model added')}
+async function uploadImg(f,asGround){if(!f)return;const id=uid();assets[id]={type:'img',data:await readURL(f)};const img=await loadTex(id);if(!img){delete assets[id];return toast('Could not read that image')}
+ pushUndo();if(asGround){S.groundImg=id;applyScene();save();return renderPanel()}
+ const ar=img.width/img.height,h=ar>=1?2/ar*1.2:2,w=h*ar;const o=createObj({kind:'image',name:f.name.replace(/\.[^.]+$/,''),color:'#ffffff',asset:id,params:{w,h}});o.node.position.copy(spawnPoint());select(o);save()}
+
+/* ---------- camera driving: phone motion aims, one finger walks, pinch zooms, two fingers raise/lower ---------- */
+const keysDown=new Set();let gyro=null,heightDrag=0;
+const ptrs=new Map();let pinch=null;
+cv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,my:(a.y+b.y)/2,mm:S.mm}}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(view!=='shot'||!pinch||ptrs.size<2||tc.dragging)return;const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),my=(a.y+b.y)/2;
+ S.mm=clamp(pinch.mm*d/pinch.d,12,135);applyLens();heightDrag+=(pinch.my-my)*.008;pinch.my=my;lookDrag.dx=lookDrag.dy=0;if(!live)camEdited=true});
+const ptrEnd=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null};cv.addEventListener('pointerup',ptrEnd);cv.addEventListener('pointercancel',ptrEnd);
+function camYawPitch(){const d=_a.subVectors(shotTarget,shotCam.position);return [Math.atan2(d.x,d.z),Math.atan2(d.y,Math.hypot(d.x,d.z))]}
+const fwdOf=(q,out)=>out.set(0,0,-1).applyQuaternion(q);
+function syncTarget(){fwdOf(shotCam.quaternion,_b);shotTarget.copy(shotCam.position).addScaledVector(_b,3)}
+const ZEE=new THREE.Vector3(0,0,1),Y=new THREE.Vector3(0,1,0),Q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),_qp=new THREE.Quaternion(),_qo=new THREE.Quaternion(),_eul=new THREE.Euler();
+function phoneQuat(out){const d=THREE.MathUtils.degToRad,o=d((screen.orientation&&screen.orientation.angle)||window.orientation||0);
+ _eul.set(d(gyro.beta),d(gyro.alpha),-d(gyro.gamma),'YXZ');out.setFromEuler(_eul);out.multiply(Q1);out.multiply(_qo.setFromAxisAngle(ZEE,-o));return out}
+function recentre(){if(!gyro||!gyro.on)return;const [cy]=camYawPitch();phoneQuat(_qp);fwdOf(_qp,_b);gyro.off=cy-Math.atan2(_b.x,_b.z)}
+function driveCamera(dt){
+ if(view!=='shot')return;if(camKeys.length&&playing&&!live){lookDrag.dx=lookDrag.dy=heightDrag=0;return}
+ const k=keysDown,P=shotCam.position;let moved=false;
+ let mx=0,my=0,ud=0,lx=0,ly=0;
+ if(k.has('w'))my-=1;if(k.has('s'))my+=1;if(k.has('a'))mx-=1;if(k.has('d'))mx+=1;if(k.has('e'))ud+=1;if(k.has('q'))ud-=1;
+ if(k.has('arrowleft'))lx-=1;if(k.has('arrowright'))lx+=1;if(k.has('arrowup'))ly-=1;if(k.has('arrowdown'))ly+=1;
+ const gy=gyro&&gyro.on;
+ // aim
+ if(gy){phoneQuat(_qp);shotCam.quaternion.copy(_qo.setFromAxisAngle(Y,gyro.off||0)).multiply(_qp);moved=true}
+ else{let [yaw,pitch]=camYawPitch(),turn=false;
+  if(lx||ly){yaw-=lx*1.5*dt;pitch-=ly*1.1*dt;turn=true}
+  if(!gy&&ptrs.size<2&&(lookDrag.dx||lookDrag.dy)){yaw-=lookDrag.dx*.005;pitch-=lookDrag.dy*.005;turn=true;lookDrag.dx=lookDrag.dy=0}
+  if(turn){pitch=clamp(pitch,-1.5,1.5);shotTarget.set(P.x+Math.sin(yaw)*Math.cos(pitch)*3,P.y+Math.sin(pitch)*3,P.z+Math.cos(yaw)*Math.cos(pitch)*3);shotCam.lookAt(shotTarget);moved=true}}
+ // walk: one-finger drag while phone motion aims (drag up = forward), or WASD
+ const [yaw]=camYawPitch(),fx=Math.sin(yaw),fz=Math.cos(yaw);
+ let fwd=-my*S.camSpeed*dt,side=mx*S.camSpeed*dt,up=ud*S.camSpeed*dt+heightDrag;heightDrag=0;
+ if(gy&&ptrs.size<2&&(lookDrag.dx||lookDrag.dy)){const f=.01*S.camSpeed/1.6;fwd+=-lookDrag.dy*f;side+=lookDrag.dx*f;lookDrag.dx=lookDrag.dy=0}
+ if(fwd||side||up){P.x+=fx*fwd-fz*side;P.z+=fz*fwd+fx*side;P.y=Math.max(.05,P.y+up);moved=true}
+ if(moved){syncTarget();if(!gy)shotCam.lookAt(shotTarget);if(!live)camEdited=true}}
+window.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;const k=e.key.toLowerCase();
+ if(k===' '){e.preventDefault();togglePlay();return}if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();undo();return}
+ if((k==='delete'||k==='backspace')&&sel){delSel();return}if(['w','a','s','d','q','e','arrowleft','arrowright','arrowup','arrowdown'].includes(k)){keysDown.add(k);if(k.startsWith('arrow'))e.preventDefault()}});
+window.addEventListener('keyup',e=>keysDown.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>keysDown.clear());
+function updMotionUI(){const on=!!(gyro&&gyro.on);$('#motionB').textContent=on?'Phone motion on':'Use phone motion';$('#motionB').classList.toggle('on',on);$('#centreB').hidden=!on;if(tab==='cam')renderPanel()}
+async function toggleGyro(){
+ if(gyro){window.removeEventListener('deviceorientation',onOri);gyro=null;updMotionUI();return}
+ setView('shot');
+ try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){return blocked()}
+ gyro={on:false,off:0};window.addEventListener('deviceorientation',onOri);
+ setTimeout(()=>{if(gyro&&!gyro.on){window.removeEventListener('deviceorientation',onOri);gyro=null;updMotionUI();blocked()}},1500)}
+function blocked(){showInfo('Phone motion is blocked here',INSIDE_CLAUDE?'The Claude app keeps motion sensors away from pages shown inside it. Open Shot Blocker as its own web page in Safari or Chrome on your phone and this button will work. Until then, drag the picture to aim and pinch to zoom.':'This browser did not share motion data. On iPhone use Safari and allow Motion & Orientation access; the page must be opened over https.')}
+function onOri(e){if(!gyro||e.alpha==null)return;gyro.alpha=e.alpha;gyro.beta=e.beta;gyro.gamma=e.gamma;if(!gyro.on){gyro.on=true;recentre();updMotionUI();toast('Turn and tilt your phone to aim. Drag one finger to walk.')}}
+const INSIDE_CLAUDE=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+$('#motionB').onclick=toggleGyro;$('#centreB').onclick=()=>{recentre();toast('Recentred')};$('#liveB').onclick=()=>startLive(true);
+
+/* ---------- playback / record / live ---------- */
+function togglePlay(){if(playing){playing=false;if(live)endLive();if(recording)stopRecord()}else{if(time>=S.duration-.01)time=0;playing=true}updPlay()}
+function updPlay(){$('#playB').textContent=playing?'Pause':'Play'}
+$('#playB').onclick=togglePlay;$('#rwB').onclick=()=>{time=0;timeChanged=true};
+$('#scrub').addEventListener('input',e=>{playing=false;updPlay();time=+e.target.value;timeChanged=true});
+let rec=null,chunks=[],recType='';
+function startRecord(){
+ const c=renderer.domElement;if(!window.MediaRecorder||!c.captureStream){toast('Video recording is not supported in this browser');return false}
+ setView('shot');recording=true;const [ow,oh]=OUT[S.aspect];renderer.setPixelRatio(1);renderer.setSize(ow,oh,false);
+ const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];recType=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
+ try{rec=new MediaRecorder(c.captureStream(30),recType?{mimeType:recType,videoBitsPerSecond:8e6}:{})}catch(e){recording=false;fit();toast('Could not start recording');return false}
+ chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.onstop=()=>{const type=rec.mimeType||recType||'video/webm';showVideo(new Blob(chunks,{type}),type)};
+ time=0;timeChanged=dirty=true;rec.start(250);playing=true;updPlay();$('#recdot').style.display='flex';$('#recB').textContent='Stop';return true}
+function stopRecord(){if(rec&&rec.state!=='inactive')rec.stop();recording=false;renderer.setPixelRatio(Math.min(devicePixelRatio,2));fit();$('#recdot').style.display='none';$('#recB').textContent='Rec'}
+let lastBlob=null,lastExt='webm';
+async function saveFile(name,data){
+ if(downloads){try{await downloads.save({filename:name,data});toast('Saved')}catch(e){toast(e&&e.code==='declined'?'Save cancelled':'Could not save here: '+(e&&e.code||'error'))}return}
+ const blob=data instanceof Blob?data:new Blob([data],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function showVideo(blob,type){lastBlob=blob;lastExt=type.includes('mp4')?'mp4':'webm';const v=$('#mvid');v.hidden=false;v.src=URL.createObjectURL(blob);$('#modal').style.display='grid';$('#mtitle').textContent='Your shot';
+ $('#mnote').textContent=`${OUT[S.aspect].join('×')}, ${S.duration}s, ${lastExt.toUpperCase()}. Use it as the camera-motion reference video.`;$('#msave').hidden=false}
+function showInfo(title,text){$('#mvid').hidden=true;$('#msave').hidden=true;$('#mtitle').textContent=title;$('#mnote').textContent=text;$('#modal').style.display='grid'}
+$('#mclose').onclick=()=>{$('#modal').style.display='none';$('#mvid').pause()};
+$('#msave').onclick=()=>{if(lastBlob)saveFile('shot-'+S.aspect.replace(':','x')+'.'+lastExt,lastBlob)};
+$('#recB').onclick=()=>{if(recording){playing=false;updPlay();if(live)endLive();stopRecord()}else startRecord()};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let capt=[],lastCap=-1;
+async function startLive(withRec){if(live||recording)return;pushUndo();setView('shot');deselect();renderPanel();playing=false;time=0;timeChanged=true;
+ const cd=$('#count');cd.style.display='grid';for(const n of[3,2,1]){cd.textContent=n;await sleep(700)}cd.style.display='none';
+ if(camKeys.length){evalCam(0)}recentre();
+ live=true;capt=[];lastCap=-1;if(withRec){if(!startRecord()){time=0;playing=true}}else{time=0;timeChanged=true;playing=true}updPlay();banner(gyro&&gyro.on?'Live take: move your phone, drag to walk, pinch to zoom':'Live take: drag to aim, pinch to zoom',null)}
+function endLive(){if(!live)return;live=false;capt.push(camKeyNow());
+ if(capt.length>2){camKeys=capt;pathDirty=dirty=true;toast('Camera move captured. Press Play to watch it back.')}banner(null);renderMarks();save();if(tab==='cam')renderPanel()}
+function banner(txt,btn){const b=$('#banner');if(!txt){b.style.display='none';return}b.style.display='flex';$('#bannerT').textContent=txt;$('#bannerB').hidden=!btn;$('#bannerB').onclick=btn}
+
+/* ---------- timeline marks + hud ---------- */
+function renderMarks(){const m=$('#marks'),D=S.duration;let h='';
+ if(camKeys.length>30){const a=camKeys[0].t/D*100,b=camKeys[camKeys.length-1].t/D*100;h+=`<div class="band" style="left:${a}%;width:${b-a}%"></div>`}else h+=camKeys.map(k=>`<div class="mk c" style="left:${k.t/D*100}%"></div>`).join('');
+ if(sel)h+=sel.keys.map(k=>`<div class="mk o" style="left:${k.t/D*100}%"></div>`).join('');m.innerHTML=h}
+let hudN=0;function hud(){if(hudN++%8)return;const el=$('#hud');
+ el.textContent=view==='edit'?(mode==='walk'?'Tap the ground to add walk points':'Edit view · drag to orbit, two fingers to pan and zoom'):`Shot ${S.aspect} · ${Math.round(S.mm)}mm · height ${shotCam.position.y.toFixed(2)}m${gyro&&gyro.on?' · phone motion':''}${camEdited&&camKeys.length&&!live?' · moved, key it to keep':''}`;
+ $('#time').textContent=time.toFixed(1)+' / '+S.duration+'s'}
+
+/* ---------- panel ---------- */
+const pb=$('#pbody');
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;renderPanel()}});
+const btn=(act,label,extra='',cls='b sm')=>`<button class="${cls}" data-act="${act}" ${extra}>${label}</button>`;
+const slider=(act,label,min,max,step,val,fmt,extra='')=>`<label class="sl">${label}<input type="range" data-act="${act}" min="${min}" max="${max}" step="${step}" value="${val}" ${extra}><output>${fmt}</output></label>`;
+function renderPanel(){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));pb.innerHTML=({add:panelAdd,sel:panelSel,cam:panelCam,scene:panelScene})[tab]();renderMarks()}
+function panelAdd(){return `<div class="sec"><p class="note">Build the set, drop in a person, block the action, then fly the shot camera and record. Tap anything in the picture to select it.</p>
+ <h3>People</h3><div class="grid"><button class="tile" data-act="add-actor">Person</button></div>
+ <h3>Props</h3><div class="grid">${Object.entries(PROPS).map(([k,p])=>`<button class="tile" data-act="add" data-k="${k}">${p.name}</button>`).join('')}</div>
+ <h3>Your files</h3><div class="row"><label class="b sm">Upload 3D model (.glb)<input type="file" accept=".glb,model/gltf-binary" data-act="up-glb" hidden></label><label class="b sm">Upload image<input type="file" accept="image/*" data-act="up-img" hidden></label></div>
+ <p class="note">Images stand up as cut-out cards, good for a reference photo or a backdrop. Free .glb models come from sites like Sketchfab or Poly Pizza.</p></div>`}
+function panelSel(){const o=sel;if(!o)return `<div class="sec"><p class="note">Tap something in the picture to select it, or add one from the Add tab.</p></div>`;
+ const yaw=Math.round(THREE.MathUtils.radToDeg(new THREE.Euler().setFromQuaternion(o.node.quaternion,'YXZ').y)),sc=o.node.scale.x,isA=o.kind==='actor';
+ const cur=isA?(keyAt(o.keys,time)?.action||(o.keys.length?o.curAction:o.action)):'';
+ let h=`<div class="sec"><div class="row"><input class="txt" data-act="name" value="${esc(o.name)}" aria-label="Name">${o.kind!=='glb'&&o.kind!=='image'?`<input type="color" data-act="color" value="${esc(o.color)}" aria-label="Colour">`:''}</div>
+ <div class="row"><div class="seg">${['translate','rotate','scale'].map(m=>`<button class="b sm ${tc.mode===m?'on':''}" data-act="mode" data-m="${m}">${{translate:'Move',rotate:'Rotate',scale:'Size'}[m]}</button>`).join('')}</div></div>
+ ${slider('yaw','Turn',-180,180,1,yaw,yaw+'°')}${slider('scale','Size',.2,3,.01,sc.toFixed(2),sc.toFixed(2)+'×')}
+ ${o.sub==='ladder'?slider('ladderH','Ladder height',1,6,.1,o.params.h,o.params.h+'m'):''}
+ <div class="row">${btn('ground','Drop to ground')}${btn('dup','Duplicate')}${btn('del','Delete')}</div>`;
+ if(isA){h+=`<h3>Action</h3><div class="chips">${ACTIONS.map(([a,l])=>`<button class="${cur===a?'on':''}" data-act="action" data-a="${a}">${l}</button>`).join('')}</div>
+ <div class="row">${btn('walkto',mode==='walk'?'Stop adding walk points':'Walk to tapped spots','',mode==='walk'?'b sm on':'b sm go')}<select data-act="gait" aria-label="Pace"><option value="walk" ${gait==='walk'?'selected':''}>Walk pace</option><option value="run" ${gait==='run'?'selected':''}>Run pace</option></select>${btn('climb','Climb nearest ladder')}</div>
+ <label class="chk"><input type="checkbox" data-act="autoface" ${o.autoFace?'checked':''}> Face the way they walk</label>
+ <details><summary>Pose by hand</summary>${SL.map(([k,l,mn,mx])=>{const v=(keyAt(o.keys,time)?.pose||o.curPose||o.pose)[k]||0;return slider('pose',l,mn,mx,.01,v,v.toFixed(2),`data-k="${k}"`)}).join('')}<div class="row" style="margin-top:6px">${btn('resetpose','Reset pose')}</div></details>`}
+ h+=`<h3>Animation · ${o.keys.length} key${o.keys.length===1?'':'s'}</h3><p class="note">${o.keys.length?'Moving it now updates the key at the playhead.':'Static. Add a key to start animating it, then scrub and move it again.'}</p>
+ <div class="row">${btn('key','Key at playhead')}${btn('unkey','Remove key here')}${btn('clearkeys','Clear animation')}</div></div>`;return h}
+function panelCam(){const n=camKeys.length;return `<div class="sec"><div class="row"><div class="seg"><button class="b sm ${view==='edit'?'on':''}" data-act="view" data-v="edit">Edit view</button><button class="b sm ${view==='shot'?'on':''}" data-act="view" data-v="shot">Look through shot cam</button></div></div>
+ <h3>Height</h3><div class="chips">${[['ground','Ground 0.3m'],['knee','Knee 0.6m'],['waist','Waist 1.1m'],['eye','Eye 1.65m'],['high','High 4m'],['over','Overhead']].map(([k,l])=>`<button data-act="height" data-h="${k}">${l}</button>`).join('')}</div>
+ ${slider('mm','Lens',12,135,1,Math.round(S.mm),Math.round(S.mm)+'mm')}${slider('shake','Handheld',0,1,.05,S.shake,Math.round(S.shake*100)+'%')}${slider('camspeed','Fly speed',.3,6,.1,S.camSpeed,S.camSpeed.toFixed(1)+'m/s')}
+ <h3>Keyed camera move · ${n>30?'live path':n+' key'+(n===1?'':'s')}</h3>
+ <div class="row">${btn('camkey','Key camera at playhead','','b sm go')}${btn('camunkey','Remove key here')}${btn('camclear','Clear move')}</div>
+ <div class="row">${btn('camfromedit','Shot cam to edit view')}<label class="chk"><input type="checkbox" data-act="ease" ${S.camEase?'checked':''}> Ease at each key</label></div>
+ <h3>Operate with your phone</h3><p class="note">Your phone is the camera. Turn and tilt it to aim, drag one finger to walk (up is forward), pinch to zoom the lens, drag two fingers up or down to raise or lower. Recentre points the camera back at the set from where you are holding the phone.</p>
+ <div class="row">${btn('gyro',gyro&&gyro.on?'Phone motion on':'Use phone motion','',gyro&&gyro.on?'b sm on':'b sm go')}${gyro&&gyro.on?btn('recentre','Recentre'):''}</div>
+ <p class="note">A live take plays the scene from the start after a 3-2-1 and saves your path as the camera move.</p>
+ <div class="row">${btn('live','Start live take','','b sm rec')}<label class="chk"><input type="checkbox" id="liveRec" checked> Record video too</label></div>
+ ${INSIDE_CLAUDE?'<p class="note">Inside the Claude app, motion sensors are blocked. Open this page in your phone\'s browser for phone motion; dragging and pinching work everywhere.</p>':''}</div>`}
+function panelScene(){return `<div class="sec"><h3>Light</h3><div class="chips">${Object.keys(PRESETS).map(k=>`<button class="${S.preset===k?'on':''}" data-act="preset" data-p="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
+ ${slider('fog','Fog',0,.12,.002,S.fog,Math.round(S.fog/.12*100)+'%')}
+ <div class="row"><label class="chk">Ground <input type="color" data-act="gcolor" value="${esc(S.groundColor)}"></label><label class="b sm">Ground image<input type="file" accept="image/*" data-act="up-ground" hidden></label>${S.groundImg?btn('gclear','Plain ground'):''}</div>
+ <h3>Frame</h3><div class="chips">${Object.keys(AR).map(a=>`<button class="${S.aspect===a?'on':''}" data-act="aspect" data-a="${a}">${a}</button>`).join('')}</div>
+ <div class="row"><label class="chk">Length <select data-act="dur">${[5,8,10,12,15,20,30,45,60].map(d=>`<option ${S.duration===d?'selected':''} value="${d}">${d}s</option>`).join('')}</select></label>
+ <label class="chk"><input type="checkbox" data-act="thirds" ${S.thirds?'checked':''}> Thirds guide</label><label class="chk"><input type="checkbox" data-act="grid" ${S.grid?'checked':''}> Floor grid</label></div>
+ <h3>Project</h3><div class="row">${downloads||!INSIDE_CLAUDE?btn('save-proj','Save project file'):''}<label class="b sm">Open project<input type="file" accept=".json,application/json" data-act="open-proj" hidden></label>${btn('demo','Load ladder example')}${btn('empty','New empty set')}</div>
+ <p class="note">Your set is kept in this browser automatically. ${downloads?'Save a project file to move it to another device.':''}</p></div>`}
+function syncSelInputs(){if(tab==='sel')renderPanel()}
+function delSel(){if(!sel)return;pushUndo();scene.remove(sel.node);objects=objects.filter(o=>o!==sel);deselect();mode=null;banner(null);renderPanel();save()}
+function heightPreset(k){setView('shot');const P=shotCam.position;let [yaw]=camYawPitch();const H={ground:.3,knee:.6,waist:1.1,eye:1.65,high:4}[k];
+ if(k==='over'){const g=shotTarget.clone();g.y=0;P.set(g.x,10,g.z+.01);shotTarget.copy(g)}else{P.y=H;shotTarget.set(P.x+Math.sin(yaw)*3,k==='ground'?.55:k==='high'?1:H,P.z+Math.cos(yaw)*3)}
+ shotCam.lookAt(shotTarget);camEdited=true}
+pb.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT')return;const a=b.dataset.act,o=sel;
+ switch(a){
+ case 'add':addProp(b.dataset.k);break;case 'add-actor':addActor();break;
+ case 'mode':tc.setMode(b.dataset.m);renderPanel();break;
+ case 'ground':{pushUndo();const bb=new THREE.Box3().setFromObject(o.node);o.node.position.y-=bb.min.y;if(o.keys.length)putKey(o.keys,keyFromNode(o,time));dirty=true;save();break}
+ case 'dup':{pushUndo();const d=JSON.parse(JSON.stringify(objData(o)));d.id=uid();d.name+=' copy';d.base.p[0]+=.8;d.keys.forEach(k=>k.p[0]+=.8);select(createObj(d));save();break}
+ case 'del':delSel();break;
+ case 'key':pushUndo();putKey(o.keys,keyFromNode(o,time));renderPanel();dirty=true;save();break;
+ case 'unkey':{const i=o.keys.findIndex(k=>Math.abs(k.t-time)<.04);if(i<0)return toast('No key at the playhead');pushUndo();o.keys.splice(i,1);dirty=true;renderPanel();save();break}
+ case 'clearkeys':pushUndo();o.keys=[];dirty=true;renderPanel();save();break;
+ case 'action':pushUndo();if(o.keys.length)ensureKeyNow(o,b.dataset.a);else o.action=b.dataset.a;dirty=true;renderPanel();save();break;
+ case 'walkto':mode=mode==='walk'?null:'walk';if(mode==='walk'){setView('edit');banner('Tap the ground to add walk points',()=>{mode=null;banner(null);renderPanel()})}else banner(null);renderPanel();break;
+ case 'climb':climbLadder(o);break;
+ case 'resetpose':pushUndo();if(o.keys.length)ensureKeyNow(o).pose={};else o.pose={};dirty=true;renderPanel();save();break;
+ case 'view':setView(b.dataset.v);break;
+ case 'height':heightPreset(b.dataset.h);break;
+ case 'camkey':pushUndo();putKey(camKeys,camKeyNow());pathDirty=dirty=true;camEdited=false;renderPanel();save();toast('Camera key at '+time.toFixed(1)+'s');break;
+ case 'camunkey':{const i=camKeys.findIndex(k=>Math.abs(k.t-time)<.04);if(i<0)return toast('No camera key at the playhead');pushUndo();camKeys.splice(i,1);pathDirty=dirty=true;renderPanel();save();break}
+ case 'camclear':pushUndo();camKeys=[];pathDirty=true;renderPanel();save();break;
+ case 'camfromedit':shotCam.position.copy(editCam.position);shotTarget.copy(controls.target);shotCam.lookAt(shotTarget);camEdited=true;toast('Shot camera moved. Key it to keep it in the move.');break;
+ case 'live':startLive($('#liveRec')?.checked);break;
+ case 'gyro':toggleGyro();break;
+ case 'recentre':recentre();toast('Recentred');break;
+ case 'preset':pushUndo();S.preset=b.dataset.p;applyScene();renderPanel();save();break;
+ case 'aspect':S.aspect=b.dataset.a;fit();renderPanel();save();break;
+ case 'gclear':pushUndo();S.groundImg=null;applyScene();renderPanel();save();break;
+ case 'save-proj':saveFile('shot-blocker-project.json',JSON.stringify({snap:snapshot(),assets}));break;
+ case 'demo':pushUndo();time=0;restore(DEMO());save();break;
+ case 'empty':pushUndo();time=0;restore({S:{...DEF_S,preset:'day'},cam:{keys:[],p:[3,1.65,6],t:[0,1.2,0]},objects:[]});addActor();break;
+ }});
+let sliding=false;
+pb.addEventListener('input',e=>{const el=e.target,a=el.dataset.act;if(!a||el.type==='file')return;const o=sel,v=+el.value,out=el.nextElementSibling;
+ const once=()=>{if(!sliding){pushUndo();sliding=true}};
+ switch(a){
+ case 'yaw':once();dragObj=o;o.node.rotation.set(0,THREE.MathUtils.degToRad(v),0);out.textContent=v+'°';break;
+ case 'scale':once();dragObj=o;o.node.scale.setScalar(v);out.textContent=v.toFixed(2)+'×';break;
+ case 'ladderH':once();o.params.h=v;buildContent(o);out.textContent=v.toFixed(1)+'m';break;
+ case 'pose':once();if(o.keys.length){const k=ensureKeyNow(o);k.pose={...(k.pose||{}),[el.dataset.k]:v}}else o.pose={...o.pose,[el.dataset.k]:v};out.textContent=v.toFixed(2);dirty=true;break;
+ case 'mm':S.mm=v;applyLens();camEdited=true;out.textContent=v+'mm';break;
+ case 'shake':S.shake=v;out.textContent=Math.round(v*100)+'%';dirty=true;break;
+ case 'camspeed':S.camSpeed=v;out.textContent=v.toFixed(1)+'m/s';break;
+ case 'fog':S.fog=v;scene.fog.density=v;out.textContent=Math.round(v/.12*100)+'%';break;
+ }});
+pb.addEventListener('change',async e=>{const el=e.target,a=el.dataset.act;if(!a)return;const o=sel;
+ switch(a){
+ case 'yaw':case 'scale':if(o.keys.length)putKey(o.keys,keyFromNode(o,time));dragObj=null;sliding=false;dirty=true;renderMarks();save();break;
+ case 'ladderH':case 'pose':case 'mm':case 'shake':case 'camspeed':case 'fog':sliding=false;save();if(a==='pose')renderMarks();break;
+ case 'name':o.name=el.value.slice(0,40)||o.name;save();break;
+ case 'color':pushUndo();o.color=el.value;buildContent(o);dirty=true;save();break;
+ case 'gait':gait=el.value;break;
+ case 'autoface':o.autoFace=el.checked;dirty=true;save();break;
+ case 'ease':S.camEase=el.checked;pathDirty=dirty=true;save();break;
+ case 'gcolor':S.groundColor=el.value;applyScene();save();break;
+ case 'dur':S.duration=+el.value;applyScene();time=Math.min(time,S.duration);renderMarks();save();break;
+ case 'thirds':S.thirds=el.checked;fit();save();break;
+ case 'grid':S.grid=el.checked;save();break;
+ case 'up-glb':await uploadGlb(el.files[0]);break;
+ case 'up-img':await uploadImg(el.files[0],false);break;
+ case 'up-ground':await uploadImg(el.files[0],true);break;
+ case 'open-proj':{const f=el.files[0];if(!f)return;try{const j=JSON.parse(await f.text());await hydrate(j.assets);pushUndo();time=0;restore(j.snap);save();toast('Project opened')}catch(err){toast('That file is not a Shot Blocker project')}break}
+ }});
+$('#undoB').onclick=undo;
+
+/* ---------- example set ---------- */
+function DEMO(){const A=(t,p,y,action)=>({t,p,q:qy(y),s:[1,1,1],action,pose:{}});const B=(p,y=0,s=1)=>({p,q:qy(y),s:[s,s,s]});
+ return {S:{...DEF_S},cam:{keys:[{t:0,p:[5.2,.35,6.6],g:[2.2,.9,2.6],mm:24},{t:3.8,p:[2.2,.4,2.4],g:[0,1.3,-.7],mm:24},{t:8,p:[-1.9,1.5,1.3],g:[0,2.3,-.8],mm:28},{t:11,p:[-2.3,3.5,1.4],g:[0,2.9,-1.6],mm:28},{t:15,p:[-.9,4.1,2.4],g:[0,3,-1.7],mm:32}],p:[5.2,.35,6.6],t:[2.2,.9,2.6]},
+ objects:[{kind:'prop',sub:'platform',name:'Rooftop block',color:'#6f747b',base:B([0,0,-2])},
+  {kind:'prop',sub:'ladder',name:'Ladder',color:'#b9bec6',params:{h:2.6},base:B([0,0,-.93])},
+  {kind:'prop',sub:'car',name:'Car',color:'#8e1f22',base:B([3.6,0,-1.4],-20)},
+  {kind:'prop',sub:'crate',name:'Crate',color:'#9c6b3c',base:B([-1.7,0,-.4],25,.8)},
+  {kind:'prop',sub:'lamp',name:'Street lamp',color:'#3a3d42',base:B([-2.6,0,.8],90)},
+  {kind:'prop',sub:'tree',name:'Tree',color:'#2f5a35',base:B([-4.5,0,-4.2])},{kind:'prop',sub:'tree',name:'Tree',color:'#2f5a35',base:B([5.5,0,-6],0,1.3)},{kind:'prop',sub:'tree',name:'Tree',color:'#35603a',base:B([-6.5,0,1.5],0,.9)},
+  {kind:'actor',name:'Hero',color:'#d8b48a',action:'auto',base:B([2.6,0,3.4],-140),keys:[A(0,[2.6,0,3.4],-140,'auto'),A(3.6,[0,0,-.6],180,'auto'),A(3.9,[0,0,-.6],180,'climb'),A(9,[0,1.9,-.6],180,'climb'),A(9.7,[0,2.5,-1.35],180,'auto'),A(10.6,[0,2.5,-1.8],180,'auto'),A(11,[0,2.5,-1.8],10,'wave')]}]}}
+
+/* ---------- loop ---------- */
+let last=performance.now(),lastScrub=-1;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(playing){time+=dt;if(time>=S.duration){time=S.duration;playing=false;updPlay();if(live)endLive();if(recording)stopRecord()}timeChanged=true}
+ driveCamera(dt);
+ if(live&&playing&&time-lastCap>=1/15){capt.push(camKeyNow());lastCap=time}
+ if(timeChanged||dirty){evaluate();timeChanged=dirty=false;if(Math.abs(lastScrub-time)>.004){$('#scrub').value=time;lastScrub=time}}
+ const clean=recording;grid.visible=S.grid&&!clean;tc.visible=!clean&&!!sel;
+ camProxy.visible=camHelper.visible=view==='edit';pathLine.visible=pathPts.visible=view==='edit'&&camKeys.length>1;if(view!=='edit'||clean)selLine.visible=false;
+ if(view==='edit'){shotCam.updateMatrixWorld();camProxy.position.copy(shotCam.position);camProxy.quaternion.copy(shotCam.quaternion);helperCam.fov=shotCam.fov;helperCam.aspect=shotCam.aspect;helperCam.updateProjectionMatrix();helperCam.position.copy(shotCam.position);helperCam.quaternion.copy(shotCam.quaternion);helperCam.updateMatrixWorld();camHelper.update()}
+ hud();renderer.render(scene,activeCam())}
+
+/* ---------- boot ---------- */
+let booted=false;
+try{const raw=localStorage.getItem(LS);if(raw){const j=JSON.parse(raw);await hydrate(j.assets);restore(j.snap);booted=true}}catch(e){}
+if(!booted){restore(DEMO());shotCam.lookAt(shotTarget)}
+setView('edit');renderPanel();requestAnimationFrame(loop);
+}
+</script>
+</body></html>
