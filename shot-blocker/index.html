@@ -66,11 +66,16 @@ details .sl{margin-top:6px}
 #views.side #paneOver{border-top:0;border-left:2px solid #000}
 #ovc{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
 .ovtag{position:absolute;top:6px;left:6px;font:600 11px Archivo;background:#000b;padding:4px 8px;border-radius:6px;pointer-events:none}
-.ovbar{position:absolute;bottom:6px;left:6px;right:6px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-.ovbar .b{background:#000c;height:32px;padding:0 9px;font-size:12px}
-@media(max-width:899px){#app.split{grid-template-rows:50px minmax(0,1fr) auto minmax(0,30%)}}.ovbar .b.go{background:var(--go)}
+@media(max-width:899px){#app.split{grid-template-rows:50px minmax(0,1fr) auto minmax(0,30%)}}
 #mbar{flex:none;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:6px;background:#0b0c0d;border-top:1px solid var(--line)}
 #mbar .mrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}#mbar .b{height:36px}
+.adj{display:flex;gap:8px;align-items:flex-end;justify-content:center;flex-wrap:wrap;width:100%}
+.ag{display:grid;justify-items:center;gap:3px}.ag span{font:700 11px Archivo;color:var(--dim)}
+.dp{display:grid;grid-template-columns:repeat(3,36px);grid-template-rows:repeat(2,38px);gap:3px}
+.hz{display:grid;grid-template-columns:repeat(2,36px);grid-template-rows:repeat(2,38px);gap:3px}
+.dp .u{grid-column:2;grid-row:1}.dp .l{grid-column:1;grid-row:2}.dp .d{grid-column:2;grid-row:2}.dp .r{grid-column:3;grid-row:2}
+.adj button[data-pa]{width:36px;height:38px;border-radius:9px;border:1px solid var(--line);background:#25282d;color:#fff;font:800 16px Archivo;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.adj button[data-pa].hold{background:var(--ink);color:#111}
 #camchips{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 .cc{height:32px;padding:0 10px;border-radius:7px;border:1px solid #ffffff4a;background:#ffffff14;color:#fff;font:700 12px Archivo;cursor:pointer}
 .cc.on{background:var(--tally);border-color:var(--tally)}
@@ -100,9 +105,15 @@ details .sl{margin-top:6px}
  <div id="banner"><span id="bannerT"></span><button class="b sm go" id="bannerB">Done</button></div>
  <div id="count"></div>
  </div>
- <div id="paneOver" hidden><canvas id="ovc"></canvas><div class="ovtag">Set view · drag to look around, pinch to zoom</div>
-  <div class="ovbar"><button class="b sm go" id="camHereB">New cam here</button><button class="b sm" id="moveCamB">Move cam here</button><button class="b sm" id="matchB">Match shot</button></div></div></div>
- <div id="mbar" hidden><div id="camchips"></div><div class="mrow"><button class="b sm" id="motionB">Use phone motion</button><button class="b sm" id="centreB" hidden>Recentre</button><button class="b sm rec" id="liveB">Live take</button><button class="b sm" id="takesB">Takes (0)</button></div></div>
+ <div id="paneOver" hidden><canvas id="ovc"></canvas><div class="ovtag">Whole set · red = shooting camera</div></div></div>
+ <div id="mbar" hidden><div id="camchips"></div><div class="mrow"><button class="b sm" id="motionB">Use phone motion</button><button class="b sm" id="centreB" hidden>Recentre</button><button class="b sm rec" id="liveB">Live take</button><button class="b sm" id="takesB">Takes (0)</button><button class="b sm go" id="adjB">Move camera</button></div>
+ <div class="adj" id="adj" hidden>
+  <div class="ag"><span>Move</span><div class="dp"><button data-pa="fwd" class="u" aria-label="Forward">▲</button><button data-pa="left" class="l" aria-label="Left">◀</button><button data-pa="back" class="d" aria-label="Back">▼</button><button data-pa="right" class="r" aria-label="Right">▶</button></div></div>
+  
+  <div class="ag"><span>Aim</span><div class="dp"><button data-pa="tiltup" class="u" aria-label="Tilt up">▲</button><button data-pa="turnl" class="l" aria-label="Turn left">◀</button><button data-pa="tiltdn" class="d" aria-label="Tilt down">▼</button><button data-pa="turnr" class="r" aria-label="Turn right">▶</button></div></div>
+  <div class="ag"><span>Height · Zoom</span><div class="hz"><button data-pa="up" aria-label="Raise">▲</button><button data-pa="zin" aria-label="Zoom in">+</button><button data-pa="down" aria-label="Lower">▼</button><button data-pa="zout" aria-label="Zoom out">−</button></div></div>
+  <button class="b sm go" id="adjDone">Done</button>
+ </div></div>
 </div>
 <div id="tl"><button class="b sm" id="rwB" title="Back to start">|◀</button><button class="b sm" id="playB" style="width:64px">Play</button>
  <div class="track"><div class="marks" id="marks"></div><input type="range" id="scrub" min="0" max="15" step="0.01" value="0" aria-label="Timeline"></div>
@@ -316,11 +327,26 @@ function updateProxies(){for(const c of cams){const act=c.id===activeId;let mm;
  else{if(act){_pp.copy(shotCam.position);_pq.copy(shotCam.quaternion);mm=S.mm}else mm=camPoseAt(c,time,_pp,_pq);c.proxy.position.copy(_pp);c.proxy.quaternion.copy(_pq)}
  c.mat.color.set(act?0xff3b2f:0x4aa9ff);tmpCam.aspect=AR[S.aspect];tmpCam.setFocalLength(act?S.mm:(mm||c.mm));
  c.hcam.fov=tmpCam.fov;c.hcam.aspect=AR[S.aspect];c.hcam.updateProjectionMatrix();c.hcam.position.copy(c.proxy.position);c.hcam.quaternion.copy(c.proxy.quaternion);c.hcam.updateMatrixWorld();c.helper.update()}}
-function renderCamChips(){$('#camchips').innerHTML=cams.map(c=>`<button class="cc ${c.id===activeId?'on':''}" data-cc="${c.id}">${esc(c.name)}</button>`).join('')+'<button class="cc" data-cc="add">+ Cam</button>';
- $('#moveCamB').textContent='Move '+(curCam()?curCam().name:'cam')+' here'}
+function renderCamChips(){$('#camchips').innerHTML=cams.map(c=>`<button class="cc ${c.id===activeId?'on':''}" data-cc="${c.id}">${esc(c.name)}</button>`).join('')+'<button class="cc" data-cc="add">+ Cam</button>'}
 function addCamFrom(p,g,q){pushUndo();storeActive();const c=makeCam({p:p.toArray(),g:g.toArray(),q:q?q.toArray():null,mm:S.mm});useCam(c.id);renderPanel();save();toast(c.name+' placed');return c}
-function addCamHere(){if(view==='split'||view==='edit')addCamFrom(editCam.position.clone(),controls.target.clone());else addCamFrom(shotCam.position.clone(),shotTarget.clone(),shotCam.quaternion.clone())}
-$('#camchips').addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(!b)return;if(b.dataset.cc==='add')addCamHere();else useCam(b.dataset.cc)});
+function subjectPoint(){const a=objects.find(o=>o.kind==='actor');if(a){const p=a.node.position.clone();p.y+=1.1;return p}const g=shotTarget.clone();return g}
+function clearView(p,tg){const dir=tg.clone().sub(p),d=dir.length();dir.normalize();const rc=new THREE.Raycaster(p,dir,0,d-.4);
+ const solid=objects.filter(o=>o.kind!=='actor').map(o=>o.node);if(rc.intersectObjects(solid,true).length)return false;
+ const back=new THREE.Raycaster(p,new THREE.Vector3(0,-1,0),0,50).intersectObjects(solid,true);return !back.length||back[0].distance>.25}
+function addNewCam(){storeActive();const tg=subjectPoint(),off=shotCam.position.clone().sub(tg);off.y=0;let r=off.length();if(r<1.5)r=4;if(r>9)r=6;
+ const base=Math.atan2(off.x,off.z),h=clamp(shotCam.position.y,.4,3);let p=null;
+ for(const deg of [60,-60,100,-100,35,-35,140,-140,180]){const a=base+deg*Math.PI/180;for(const rr of [r,r*.7,r*1.3]){const c=new THREE.Vector3(tg.x+Math.sin(a)*rr,h,tg.z+Math.cos(a)*rr);if(clearView(c,tg)){p=c;break}}if(p)break}
+ if(!p){const a=base+Math.PI/3;p=new THREE.Vector3(tg.x+Math.sin(a)*r,h,tg.z+Math.cos(a)*r)}
+ const c=addCamFrom(p,tg);if(view==='edit')setView('shot');setAdjust(true);toast(c.name+' added. Use the arrows to place it, then Done.')}
+function setAdjust(on){$('#adj').hidden=!on;document.querySelector('#mbar .mrow').hidden=on;if(on&&view==='edit')setView('shot')}
+const padHeld=new Set();
+document.querySelectorAll('[data-pa]').forEach(b=>{const a=b.dataset.pa;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(err){}if(!padHeld.size)pushUndo();padHeld.add(a);b.classList.add('hold')});
+ const up=()=>{b.classList.remove('hold');if(!padHeld.has(a))return;padHeld.delete(a);if(!padHeld.size)padReleased()};
+ b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('contextmenu',e=>e.preventDefault())});
+function padReleased(){if(camKeys.length)putKey(camKeys,camKeyNow());storeActive();pathDirty=true;camEdited=false;renderMarks();save()}
+$('#adjB').onclick=()=>setAdjust(true);$('#adjDone').onclick=()=>setAdjust(false);
+$('#camchips').addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(!b)return;if(b.dataset.cc==='add')addNewCam();else useCam(b.dataset.cc)});
 function snapshot(){storeActive();return JSON.parse(JSON.stringify({v:2,S,cams:cams.map(c=>({id:c.id,name:c.name,p:c.p,g:c.g,q:c.q,mm:c.mm,keys:c.keys})),active:activeId,objects:objects.map(objData)}))}
 function restore(sn){
  deselect();objects.forEach(o=>scene.remove(o.node));objects=[];cams.forEach(dropProxy);cams=[];
@@ -411,9 +437,7 @@ new ResizeObserver(fit).observe(stage);
 function setView(v){view=v;$('#app').classList.toggle('split',v==='split');tc.camera=activeCam();tc.enabled=v!=='split';controls.enabled=v==='edit';controls2.enabled=v==='split';paneOver.hidden=v!=='split';$('#mbar').hidden=v==='edit';
  for(const [id,k] of [['#vEdit','edit'],['#vShot','shot'],['#vSplit','split']])$(id).classList.toggle('on',v===k);fit();dirty=true;if(tab==='cam')renderPanel()}
 $('#vEdit').onclick=()=>setView('edit');$('#vShot').onclick=()=>setView('shot');$('#vSplit').onclick=()=>setView('split');
-$('#camHereB').onclick=()=>addCamFrom(editCam.position.clone(),controls.target.clone());
-$('#moveCamB').onclick=()=>{pushUndo();shotCam.position.copy(editCam.position);shotTarget.copy(controls.target);shotCam.lookAt(shotTarget);storeActive();camEdited=!!camKeys.length;save();toast(curCam().name+' moved'+(camKeys.length?'. Key it to keep it in the move.':''))};
-$('#matchB').onclick=()=>{fwdOf(shotCam.quaternion,_a);editCam.position.copy(shotCam.position).addScaledVector(_a,-.6);controls.target.copy(shotCam.position).addScaledVector(_a,3);editCam.lookAt(controls.target);controls.update()};
+
 
 /* ---------- selection & picking ---------- */
 function attachGizmo(node){if(node){tc.attach(node);tc2.attach(node)}else{tc.detach();tc2.detach()}}
@@ -495,6 +519,9 @@ function driveCamera(dt){
  let mx=0,my=0,ud=0,lx=0,ly=0;
  if(k.has('w'))my-=1;if(k.has('s'))my+=1;if(k.has('a'))mx-=1;if(k.has('d'))mx+=1;if(k.has('e'))ud+=1;if(k.has('q'))ud-=1;
  if(k.has('arrowleft'))lx-=1;if(k.has('arrowright'))lx+=1;if(k.has('arrowup'))ly-=1;if(k.has('arrowdown'))ly+=1;
+ const H=padHeld;if(H.size){if(H.has('fwd'))my-=.6;if(H.has('back'))my+=.6;if(H.has('left'))mx-=.6;if(H.has('right'))mx+=.6;if(H.has('up'))ud+=.5;if(H.has('down'))ud-=.5;
+  if(H.has('turnl'))lx-=.45;if(H.has('turnr'))lx+=.45;if(H.has('tiltup'))ly-=.5;if(H.has('tiltdn'))ly+=.5;
+  if(H.has('zin')||H.has('zout')){S.mm=clamp(S.mm*(1+(H.has('zin')?.7:-.7)*dt),12,135);applyLens();if(!live)camEdited=true}}
  const gy=gyro&&gyro.on;
  // aim
  if(gy){phoneQuat(_qp);shotCam.quaternion.copy(_qo.setFromAxisAngle(Y,gyro.off||0)).multiply(_qp);moved=true}
@@ -618,8 +645,8 @@ function panelSel(){const o=sel;if(!o)return `<div class="sec"><p class="note">T
  <div class="row">${btn('key','Key at playhead')}${btn('unkey','Remove key here')}${btn('clearkeys','Clear animation')}</div></div>`;return h}
 function panelCam(){const n=camKeys.length,cc=curCam();return `<div class="sec"><div class="row"><div class="seg">${[['edit','Edit'],['shot','Shot'],['split','Split screen']].map(([k,l])=>`<button class="b sm ${view===k?'on':''}" data-act="view" data-v="${k}">${l}</button>`).join('')}</div></div>
  <h3>Cameras · tap one to shoot from it</h3><div class="chips">${cams.map(c=>`<button class="${c.id===activeId?'on':''}" data-act="usecam" data-id="${c.id}">${esc(c.name)}${c.keys.length?(c.keys.length>30?' · live move':' · moves'):''}</button>`).join('')}</div>
- <div class="row">${btn('addcam','New camera from set view','','b sm go')}${btn('dupcam','Copy '+esc(cc.name))}${cams.length>1?btn('delcam','Delete '+esc(cc.name)):''}</div>
- <p class="note">Split screen shows the shot on one side and the whole set on the other. Look around the set side, then tap New camera here. Aim the active camera in the shot side by dragging, pinching or with phone motion, or drag its marker in the set view. Render records the scene from every camera so you can pick the best take.</p>
+ <div class="row">${btn('addcam','Add camera','','b sm go')}${btn('adjust','Move '+esc(cc.name))}${btn('dupcam','Copy '+esc(cc.name))}${cams.length>1?btn('delcam','Delete '+esc(cc.name)):''}</div>
+ <p class="note">Add camera drops a new camera pointing at your person from a fresh angle. Place it with the arrow buttons (hold to keep moving), or by dragging and pinching the shot. Split screen shows the shot next to the whole set, with every camera marked. Render records the scene from every camera so you can pick the best take.</p>
  <div class="row">${btn('render','Render all cameras','','b sm rec')}${btn('takes','Takes ('+takes.length+')')}</div>
  <h3>Height</h3><div class="chips">${[['ground','Ground 0.3m'],['knee','Knee 0.6m'],['waist','Waist 1.1m'],['eye','Eye 1.65m'],['high','High 4m'],['over','Overhead']].map(([k,l])=>`<button data-act="height" data-h="${k}">${l}</button>`).join('')}</div>
  ${slider('mm','Lens',12,135,1,Math.round(S.mm),Math.round(S.mm)+'mm')}${slider('shake','Handheld',0,1,.05,S.shake,Math.round(S.shake*100)+'%')}${slider('camspeed','Fly speed',.3,6,.1,S.camSpeed,S.camSpeed.toFixed(1)+'m/s')}
@@ -660,7 +687,8 @@ pb.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(
  case 'resetpose':pushUndo();if(o.keys.length)ensureKeyNow(o).pose={};else o.pose={};dirty=true;renderPanel();save();break;
  case 'view':setView(b.dataset.v);break;
  case 'usecam':useCam(b.dataset.id);break;
- case 'addcam':addCamFrom(editCam.position.clone(),controls.target.clone());break;
+ case 'addcam':addNewCam();break;
+ case 'adjust':setAdjust(true);break;
  case 'dupcam':addCamFrom(shotCam.position.clone(),shotTarget.clone(),shotCam.quaternion.clone());break;
  case 'delcam':{if(cams.length<2)break;pushUndo();const c=curCam();if(selCam===c)deselect();dropProxy(c);cams=cams.filter(x=>x!==c);activeId=null;activeId=cams[0].id;loadActive();renderCamChips();renderPanel();save();break}
  case 'render':captureAll();break;
