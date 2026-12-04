@@ -210,6 +210,28 @@ const PROPS={
  barrel:{name:'Barrel',color:'#2c5d8a',build(g,c){mesh(CY(.3,.3,.9,18),std(c,{metalness:.4}),0,.45,0,g)}},
  rock:{name:'Rock',color:'#7d7a74',build(g,c){const r=mesh(new THREE.DodecahedronGeometry(.6),std(c,{flatShading:true}),0,.35,0,g);r.scale.set(1.3,.7,1)}},
  cone:{name:'Traffic cone',color:'#ff6a1a',build(g,c){mesh(new THREE.ConeGeometry(.17,.6,16),std(c),0,.33,0,g);mesh(BX(.4,.04,.4),std(0x222222),0,.02,0,g)}},
+ cablecar:{name:'Cable car',color:'#e8341c',build(g,c){
+  const W=2,D=1.7,red=std(c,{metalness:.3,roughness:.45}),dark=std(0x222428,{roughness:.6}),steel=std(0xa9adb3,{metalness:.7,roughness:.35});
+  const glass=new THREE.MeshStandardMaterial({color:0xb8c8d6,transparent:true,opacity:.26,roughness:.08,metalness:.2,depthWrite:false});
+  mesh(BX(W,.1,D),dark,0,.05,0,g);
+  for(const z of[-D/2,D/2]){mesh(BX(W,.35,.06),red,0,.275,z,g);const gl=mesh(BX(W-.1,1.55,.03),glass,0,1.22,z,g);gl.castShadow=false;mesh(BX(W,.26,.06),red,0,2.07,z,g)}
+  for(const x of[-W/2,W/2]){mesh(BX(.06,.35,D),red,x,.275,0,g);const gl=mesh(BX(.03,1.55,D-.1),glass,x,1.22,0,g);gl.castShadow=false;mesh(BX(.06,.26,D),red,x,2.07,0,g)}
+  for(const x of[-W/2,W/2])for(const z of[-D/2,D/2])mesh(BX(.11,2.2,.11),red,x,1.1,z,g);
+  mesh(BX(.07,1.6,.08),red,0,1.2,D/2,g);for(const x of[-.09,.09])mesh(BX(.05,.16,.05),dark,x,1.05,D/2+.04,g);
+  for(const z of[-D/2+.26,D/2-.26])mesh(BX(W-.3,.42,.38),dark,0,.31,z,g);
+  // roof with a hatch hole centred at z=.3
+  const RW=W+.1,RD=D+.1,hw=.36,hz=.3,hd=.32,ry=2.25,rt=.1;
+  mesh(BX(RW/2-hw,rt,RD),red,-(hw+(RW/2-hw)/2),ry,0,g);mesh(BX(RW/2-hw,rt,RD),red,hw+(RW/2-hw)/2,ry,0,g);
+  const fz0=hz+hd,bz1=hz-hd;mesh(BX(hw*2,rt,RD/2-fz0),red,0,ry,fz0+(RD/2-fz0)/2,g);mesh(BX(hw*2,rt,bz1+RD/2),red,0,ry,(-RD/2+bz1)/2,g);
+  const lid=new THREE.Group();lid.position.set(0,ry+.06,bz1);lid.rotation.x=-1.9;g.add(lid);mesh(BX(hw*2,.04,hd*2),red,0,0,hd,lid);
+  // hanger, grip and cable
+  const hzB=-.55;mesh(BX(.1,2.1,.1),steel,0,3.35,hzB,g);mesh(BX(.5,.28,.3),steel,0,4.4,hzB,g);
+  for(const x of[-.17,.17])mesh(CY(.13,.13,.12,14).rotateZ(Math.PI/2).rotateY(Math.PI/2),dark,x,4.62,hzB,g);
+  mesh(CY(.028,.028,90,8).rotateZ(Math.PI/2),dark,0,4.62,hzB,g)}},
+ pylon:{name:'Cable tower',color:'#8b9096',params:{h:12.6},build(g,c,p){const m=std(c,{metalness:.5,roughness:.5}),h=p.h;
+  for(const x of[-.8,.8])for(const z of[-.8,.8])mesh(BX(.22,h,.22),m,x,h/2,z,g);
+  for(let y=2.5;y<h-1;y+=2.5){for(const z of[-.8,.8])mesh(BX(1.8,.12,.12),m,0,y,z,g);for(const x of[-.8,.8])mesh(BX(.12,.12,1.8),m,x,y,0,g)}
+  mesh(BX(.6,.4,4.2),m,0,h-.2,0,g);mesh(BX(.3,.3,.3),std(0x222428),0,h,.55,g)}},
 };
 
 /* ---------- mannequin ---------- */
@@ -664,7 +686,7 @@ function panelScene(){return `<div class="sec"><h3>Light</h3><div class="chips">
  <h3>Frame</h3><div class="chips">${Object.keys(AR).map(a=>`<button class="${S.aspect===a?'on':''}" data-act="aspect" data-a="${a}">${a}</button>`).join('')}</div>
  <div class="row"><label class="chk">Length <select data-act="dur">${[5,8,10,12,15,20,30,45,60].map(d=>`<option ${S.duration===d?'selected':''} value="${d}">${d}s</option>`).join('')}</select></label>
  <label class="chk"><input type="checkbox" data-act="thirds" ${S.thirds?'checked':''}> Thirds guide</label><label class="chk"><input type="checkbox" data-act="grid" ${S.grid?'checked':''}> Floor grid</label></div>
- <h3>Project</h3><div class="row">${downloads||!INSIDE_CLAUDE?btn('save-proj','Save project file'):''}<label class="b sm">Open project<input type="file" accept=".json,application/json" data-act="open-proj" hidden></label>${btn('demo','Load ladder example')}${btn('empty','New empty set')}</div>
+ <h3>Project</h3><div class="row">${downloads||!INSIDE_CLAUDE?btn('save-proj','Save project file'):''}<label class="b sm">Open project<input type="file" accept=".json,application/json" data-act="open-proj" hidden></label>${btn('demo','Load ladder example')}${btn('cable','Load cable car example')}${btn('empty','New empty set')}</div>
  <p class="note">Your set is kept in this browser automatically. ${downloads?'Save a project file to move it to another device.':''}</p></div>`}
 function syncSelInputs(){if(tab==='sel')renderPanel()}
 function delSel(){if(!sel)return;pushUndo();scene.remove(sel.node);objects=objects.filter(o=>o!==sel);deselect();mode=null;banner(null);renderPanel();save()}
@@ -705,7 +727,8 @@ pb.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(
  case 'aspect':S.aspect=b.dataset.a;fit();renderPanel();save();break;
  case 'gclear':pushUndo();S.groundImg=null;applyScene();renderPanel();save();break;
  case 'save-proj':saveFile('shot-blocker-project.json',JSON.stringify({snap:snapshot(),assets}));break;
- case 'demo':pushUndo();time=0;restore(DEMO());save();break;
+ case 'demo':pushUndo();time=0;restore(DEMO());setEditView([7,6,9],[0,1,-1]);save();break;
+ case 'cable':pushUndo();time=0;restore(CABLE());setEditView([8,12.5,10],[0,9.5,0]);save();break;
  case 'empty':pushUndo();time=0;restore({S:{...DEF_S,preset:'day'},cam:{keys:[],p:[3,1.65,6],t:[0,1.2,0]},objects:[]});addActor();break;
  }});
 let sliding=false;
@@ -742,6 +765,19 @@ pb.addEventListener('change',async e=>{const el=e.target,a=el.dataset.act;if(!a)
 $('#undoB').onclick=undo;
 
 /* ---------- example set ---------- */
+function setEditView(p,t){editCam.position.fromArray(p);controls.target.fromArray(t);controls.update()}
+function CABLE(){const A=(t,p,y,action,pose={})=>({t,p,q:qy(y),s:[1,1,1],action,pose});const B=(p,y=0,s=1)=>({p,q:qy(y),s:[s,s,s]});
+ const arms={'lShoulder.z':1.25,'rShoulder.z':1.25,'lElbow.x':.15,'rElbow.x':.15},grab={'lShoulder.x':2.6,'rShoulder.x':2.6,'lElbow.x':.45,'rElbow.x':.45,'head.x':-.3};
+ return {S:{...DEF_S,preset:'day',fog:.008,groundColor:'#5d7a4a',duration:15,mm:28},
+ extraCams:[{name:'Cam B',p:[-.75,8.35,.72],g:[0,10.6,.3],mm:16},{name:'Cam C',p:[-4.5,14.5,-3.5],g:[.2,10.2,0],mm:24},{name:'Cam D',p:[3,1.2,14],g:[0,10,0],mm:50}],
+ cam:{keys:[{t:0,p:[4.6,9,4.6],g:[0,9.3,.3],mm:28},{t:6,p:[3.8,10,4],g:[.2,10.2,.2],mm:30},{t:15,p:[2.6,11.6,3.4],g:[.2,10.9,-.2],mm:32}],p:[4.6,9,4.6],t:[0,9.3,.3]},
+ objects:[{kind:'prop',sub:'cablecar',name:'Cable car',color:'#e8341c',base:B([0,8,0])},
+  {kind:'prop',sub:'pylon',name:'Cable tower',color:'#8b9096',params:{h:12.6},base:B([-16,0,-.55])},{kind:'prop',sub:'pylon',name:'Cable tower',color:'#8b9096',params:{h:12.6},base:B([20,0,-.55])},
+  ...[[6,-8,1.4],[-7,-5,1.2],[10,4,1.5],[-12,8,1.3],[3,10,1.1],[-4,14,1.4],[14,-12,1.6]].map(([x,z,k])=>({kind:'prop',sub:'tree',name:'Tree',color:'#2f5a35',base:B([x,0,z],0,k)})),
+  {kind:'actor',name:'Climber',color:'#d8b48a',action:'auto',autoFace:true,base:B([0,8.1,.3]),keys:[
+   A(0,[0,8.1,.3],0,'lookaround'),A(1.8,[0,8.1,.3],0,'climb'),A(5,[0,9.55,.3],0,'climb'),A(5.8,[.6,10.3,.35],0,'crouch'),A(7.2,[.6,10.3,.35],0,'crouch'),
+   A(8.2,[.6,10.3,.35],0,'idle',arms),A(9.8,[.6,10.3,.35],0,'lookaround',arms),A(11.2,[.6,10.3,.35],0,'auto'),A(12.6,[.15,10.3,-.28],180,'auto'),
+   A(12.9,[.15,10.3,-.28],180,'idle',grab),A(15,[.15,10.3,-.28],180,'idle',grab)]}]}}
 function DEMO(){const A=(t,p,y,action)=>({t,p,q:qy(y),s:[1,1,1],action,pose:{}});const B=(p,y=0,s=1)=>({p,q:qy(y),s:[s,s,s]});
  return {S:{...DEF_S},extraCams:[{name:'Cam B',p:[6.4,1.5,3.4],g:[0,1.7,-1],mm:28},{name:'Cam C',p:[-.6,5.6,4.6],g:[0,1.8,-1.2],mm:22}],cam:{keys:[{t:0,p:[5.2,.35,6.6],g:[2.2,.9,2.6],mm:24},{t:3.8,p:[2.2,.4,2.4],g:[0,1.3,-.7],mm:24},{t:8,p:[-1.9,1.5,1.3],g:[0,2.3,-.8],mm:28},{t:11,p:[-2.3,3.5,1.4],g:[0,2.9,-1.6],mm:28},{t:15,p:[-.9,4.1,2.4],g:[0,3,-1.7],mm:32}],p:[5.2,.35,6.6],t:[2.2,.9,2.6]},
  objects:[{kind:'prop',sub:'platform',name:'Rooftop block',color:'#6f747b',base:B([0,0,-2])},
@@ -771,6 +807,7 @@ function setVis(over){const helpers=over||(view==='edit'&&!recording),picked=!!(
 /* ---------- boot ---------- */
 let booted=false;
 try{const raw=localStorage.getItem(LS);if(raw){const j=JSON.parse(raw);await hydrate(j.assets);restore(j.snap);booted=true}}catch(e){}
+if(location.hash==='#cable-car'){restore(CABLE());setEditView([8,12.5,10],[0,9.5,0]);booted=true}
 if(!booted){restore(DEMO());shotCam.lookAt(shotTarget)}
 setView('edit');renderPanel();requestAnimationFrame(loop);
 }
